@@ -76,7 +76,7 @@ if (
 } else {
   // window exists already — add any missing keys (don't overwrite present
   // ones, in case a richer shim already installed some).
-  const existing = (globalThis as { window: Record<string, unknown> }).window;
+  const existing = (globalThis as unknown as { window: Record<string, unknown> }).window;
   for (const [k, v] of Object.entries(windowShim)) {
     if (typeof existing[k] === "undefined") {
       existing[k] = v;
