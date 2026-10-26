@@ -970,14 +970,14 @@ export default class RemotelySavePlugin extends Plugin {
     // One-time migration: copy data.json from a previous plugin id folder so
     // existing settings + OneDrive OAuth carry over to the current id
     // (this.manifest.id). Previous ids are tried most-recent-first, preferring
-    // the newest former id ("onedrive-sync") before older ones.
+    // the newest former id ("obsidian-onedrive-sync") before older ones.
     try {
       const adapter = this.app.vault.adapter;
       const configDir = this.app.vault.configDir;
       const newDataPath = `${configDir}/plugins/${this.manifest.id}/data.json`;
       const newExists = await adapter.exists(newDataPath);
       if (!newExists) {
-        for (const prevId of ["onedrive-sync", "remotely-save-onedrive"]) {
+        for (const prevId of ["obsidian-onedrive-sync", "onedrive-sync", "remotely-save-onedrive"]) {
           const oldDataPath = `${configDir}/plugins/${prevId}/data.json`;
           if (await adapter.exists(oldDataPath)) {
             const data = await adapter.read(oldDataPath);

@@ -161,7 +161,7 @@ export const deriveKeyFromPath = (
   // or localized, e.g.: /drive/root:/应用/{appRootName}/${remoteBaseDir}
   // {appRootName} is the Microsoft app registration's display name (the
   // Apps/{appRootName} approot folder). Generic [^/]+ matches any app name
-  // (this fork uses "obsidian-onedrive-sync"; upstream used "remotely-save");
+  // (this fork uses "onedrive-vault-sync"; upstream used "remotely-save");
   // the delta is app-scoped so only this app's approot items appear, making a
   // generic match safe.
   const FIRST_COMMON_PREFIX_REGEX = /^\/drive\/root:\/[^/]+\/[^/]+\//g;
