@@ -14,6 +14,7 @@ This plugin syncs your Obsidian vault to Microsoft OneDrive via the Graph App Fo
 | [User Guides](./guides/README.md) | QR code settings transfer, Linux URI setup |
 | [How To Debug](./how_to_debug/README.md) | Console output, vConsole, sync plan export, Logstravaganza |
 | [Check Performance](./check_performance/README.md) | Profiler usage and export |
+| [Headless CLI (experimental)](../cli/README.md) | Node CLI for UI-less environments: scope, commands, limitations |
 
 ## Quick Links
 

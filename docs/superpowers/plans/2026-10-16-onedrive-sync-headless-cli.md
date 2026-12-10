@@ -4,6 +4,7 @@
 - **日期**:2026-10-16
 - **状态**:草案,待 spec review 通过后开工;**Phase E 须先解 spec §4.4 许可证门**
 - **不动**:`src/sync.ts`(另一会话的类型清理 WIP);本计划只新增 CLI 适配层 + 共享 DCF 模块,不改同步核心。
+- **2026-12-10 范围说明**:UI 与“保存即同步”不属于 CLI;自动同步由 cron / systemd timer / 容器循环调用 `sync --once` 完成,`--watch` 可延后。
 
 ## Steps
 

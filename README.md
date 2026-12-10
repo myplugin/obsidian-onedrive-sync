@@ -57,6 +57,7 @@ There is no telemetry, no analytics, no crash reporting, and no third parties. A
 - [`docs/remote_services/onedrive/README.md`](./docs/remote_services/onedrive/README.md) — OneDrive setup notes and privacy note.
 - [`docs/sync_algorithm/v3/intro.md`](./docs/sync_algorithm/v3/intro.md) — sync algorithm v3.
 - [`docs/how_to_debug/README.md`](./docs/how_to_debug/README.md) — debugging guide.
+- [`cli/README.md`](./cli/README.md) — experimental headless CLI (no UI, no sync-on-save).
 
 ## License
 
