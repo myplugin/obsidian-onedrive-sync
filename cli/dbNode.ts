@@ -21,6 +21,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { InternalDBs, LocalForage } from "../src/localdb";
 import {
+  DEFAULT_SYNC_PLANS_HISTORY,
   DEFAULT_TBL_FILE_CONTENT_HISTORY,
   DEFAULT_TBL_FILE_HISTORY,
   DEFAULT_TBL_LOGGER_OUTPUT,
@@ -28,13 +29,52 @@ import {
   DEFAULT_TBL_PROFILER_RESULTS,
   DEFAULT_TBL_SIMPLE_KV_FOR_MISC,
   DEFAULT_TBL_SYNC_MAPPING,
-  DEFAULT_TBL_VERSION,
-  DEFAULT_SYNC_PLANS_HISTORY,
   DEFAULT_TBL_VAULT_RANDOM_ID_MAPPING,
+  DEFAULT_TBL_VERSION,
 } from "../src/localdb";
 
 /** Debounce window (ms) for coalescing rapid setItem/removeItem bursts. */
 const PERSIST_DEBOUNCE_MS = 80;
+
+// JSON cannot represent ArrayBuffer/Uint8Array: JSON.stringify(arrayBuffer)
+// yields "{}". src/fileContentHistory.ts stores raw ArrayBuffer snapshots, so
+// without tagging they would be silently lost on the next process start. Use
+// a distinct tag + base64 payload and revive on load.
+const SERIALIZED_TYPE_KEY = "__ods_cli_serialized_type__";
+
+function serializeForageValue(_key: string, value: unknown): unknown {
+  if (value instanceof ArrayBuffer) {
+    return {
+      [SERIALIZED_TYPE_KEY]: "ArrayBuffer",
+      data: Buffer.from(new Uint8Array(value)).toString("base64"),
+    };
+  }
+  if (ArrayBuffer.isView(value)) {
+    const view = value as ArrayBufferView;
+    const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+    return {
+      [SERIALIZED_TYPE_KEY]: "Uint8Array",
+      data: Buffer.from(bytes).toString("base64"),
+    };
+  }
+  return value;
+}
+
+function reviveForageValue(_key: string, value: unknown): unknown {
+  if (value === null || typeof value !== "object") return value;
+  const record = value as Record<string, unknown>;
+  const tag = record[SERIALIZED_TYPE_KEY];
+  const data = record.data;
+  if (typeof tag !== "string" || typeof data !== "string") return value;
+  const buf = Buffer.from(data, "base64");
+  const ab = buf.buffer.slice(
+    buf.byteOffset,
+    buf.byteOffset + buf.byteLength
+  ) as ArrayBuffer;
+  if (tag === "ArrayBuffer") return ab;
+  if (tag === "Uint8Array") return new Uint8Array(ab);
+  return value;
+}
 
 /**
  * JSON-file-backed localforage-table stand-in. One file per table:
@@ -79,7 +119,10 @@ export class FileForage {
     try {
       const txt = await fs.readFile(this.filePath, "utf8");
       if (txt && txt.trim().length > 0) {
-        const obj = JSON.parse(txt) as Record<string, unknown>;
+        const obj = JSON.parse(txt, reviveForageValue) as Record<
+          string,
+          unknown
+        >;
         for (const k of Object.getOwnPropertyNames(obj)) {
           this.map.set(k, obj[k]);
         }
@@ -107,7 +150,11 @@ export class FileForage {
     const obj: Record<string, unknown> = {};
     for (const [k, v] of this.map) obj[k] = v;
     await fs.mkdir(this.baseDir, { recursive: true });
-    await fs.writeFile(this.filePath, JSON.stringify(obj), "utf8");
+    await fs.writeFile(
+      this.filePath,
+      JSON.stringify(obj, serializeForageValue),
+      "utf8"
+    );
   }
 
   /** Force-write any pending changes (for clean shutdown + tests). */
@@ -180,7 +227,11 @@ export class FileForage {
   }
 
   async iterate<T = unknown>(
-    cb: (value: T, key: string, iterationNumber: number) => unknown | Promise<unknown>,
+    cb: (
+      value: T,
+      key: string,
+      iterationNumber: number
+    ) => unknown | Promise<unknown>
   ): Promise<void> {
     await this.ensureLoaded();
     let i = 0;
@@ -229,7 +280,7 @@ export class NodeDb implements InternalDBs {
     this.syncPlansTbl = this.mk(DEFAULT_SYNC_PLANS_HISTORY, baseDir);
     this.vaultRandomIDMappingTbl = this.mk(
       DEFAULT_TBL_VAULT_RANDOM_ID_MAPPING,
-      baseDir,
+      baseDir
     );
     this.loggerOutputTbl = this.mk(DEFAULT_TBL_LOGGER_OUTPUT, baseDir);
     this.simpleKVForMiscTbl = this.mk(DEFAULT_TBL_SIMPLE_KV_FOR_MISC, baseDir);
@@ -239,7 +290,7 @@ export class NodeDb implements InternalDBs {
     this.syncMappingTbl = this.mk(DEFAULT_TBL_SYNC_MAPPING, baseDir);
     this.fileContentHistoryTbl = this.mk(
       DEFAULT_TBL_FILE_CONTENT_HISTORY,
-      baseDir,
+      baseDir
     );
   }
 
