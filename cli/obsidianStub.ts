@@ -82,7 +82,7 @@ export async function request(opts: StubRequestOpts): Promise<string> {
  * RETURN with the real status — never throw — matching fetch semantics.
  */
 export async function requestUrl(
-  opts: StubRequestOpts,
+  opts: StubRequestOpts
 ): Promise<StubRequestUrlResponse> {
   const headers = buildHeaders(opts);
   const body = opts.body;
@@ -94,7 +94,12 @@ export async function requestUrl(
   if (opts.throw !== false && !res.ok) {
     throw new Error(`requestUrl: ${res.status} ${res.statusText} ${opts.url}`);
   }
-  const text = await res.text();
+  // Read the body EXACTLY ONCE. A fetch Response body is a single-use stream:
+  // calling res.text() and then res.arrayBuffer() throws "Body is unusable".
+  // Obsidian's requestUrl returns both, so buffer the bytes and derive text
+  // from the same buffer.
+  const arrayBuffer = await res.arrayBuffer();
+  const text = new TextDecoder().decode(arrayBuffer);
   // Lowercase ALL response header keys (graphRequest does
   // lower[name.toLowerCase()] on this record, and _retryOnTransientError reads
   // headers["retry-after"] off the flat lowercased spread).
@@ -117,7 +122,6 @@ export async function requestUrl(
   } else {
     json = undefined;
   }
-  const arrayBuffer = await res.arrayBuffer();
   return {
     status: res.status,
     headers: lowerHeaders,
