@@ -1,0 +1,70 @@
+tests/caseInsensitivePaths.test.ts
+  s_e0c8b269e329f3::t_f1725df0fd6efd 34-37,184-187,208
+  s_e0c8b269e329f3::t_f4b45396db2394 1-33,38-102,108-110,114-116,118-120,150-183,188-207
+  s_e0c8b269e329f3::t_b1f86fceea25b8 103-107,111-113,117,121-149
+src/sync.ts
+  s_e0c8b269e329f3::t_cf1f937609d05d 472-475
+  s_e0c8b269e329f3::t_713d232a1914a9 495-510
+  s_e0c8b269e329f3::t_4e6a36a303a0a4 703-714
+  s_e0c8b269e329f3::t_df5afd96caf776 386-413,426-443,445-449,476-481,484-494,511-513
+  s_e0c8b269e329f3::t_8577dde47b1508 414-425
+  s_e0c8b269e329f3::t_b9eeff17241094 444
+  s_e0c8b269e329f3::t_28b09bad42fcb7 450-471,482-483
+docs/lessons/onedrive-case-only-rename-409.md
+  s_e0c8b269e329f3::t_5b7cd860d76ac9 91-103
+  s_e0c8b269e329f3::t_b735541f3fb006 60,64,66-68,70-89
+  s_e0c8b269e329f3::t_44a3f55619d51f 1-59,61-63,65,69,90,104-112
+tests/fsEncrypt.test.ts
+  s_e0c8b269e329f3::t_6662822d7e891f 1033-1063
+src/fsEncrypt.ts
+  s_e0c8b269e329f3::t_b1f46ec9f8e567 222
+  s_e0c8b269e329f3::t_7a87c8341c0f62 388,416
+  s_e0c8b269e329f3::t_6b163b758b2bef 247
+  s_e0c8b269e329f3::t_c5ed0db18a653e 341,348
+  s_e0c8b269e329f3::t_43db8595df1a5d 129-145
+  s_e0c8b269e329f3::t_d165298193349c 258
+  s_e0c8b269e329f3::t_5913a4fa4458de 460,467,469-471,479
+  s_e0c8b269e329f3::t_acfd7692f1f77f 523,560,569
+  s_e0c8b269e329f3::t_ab3edc63867941 84-92,102
+  s_e0c8b269e329f3::t_498d21ac7ae547 291,298
+  s_e0c8b269e329f3::t_30b4f745a96fa6 490,497,499,507
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "05f16b51be2084191d5a3802fb11939d280d5971",
+  "prompts": {},
+  "humans": {
+    "h_77bd96c5a60e28": {
+      "author": "pef <pef@local>"
+    }
+  },
+  "sessions": {
+    "s_b2d4e553cf6160": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_da22e41a8ffeNgZgNqwO8BM1VL",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "pef <pef@local>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4.1-flash-1017":{"additions":2340,"deletions":374}},
+        "stats_total_additions": 2340,
+        "stats_total_deletions": 374
+      }
+    },
+    "s_e0c8b269e329f3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_da20f050effeozMr7RD4N29IAE",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "pef <pef@local>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4.1-flash-1017":{"additions":578,"deletions":56}},
+        "stats_total_additions": 578,
+        "stats_total_deletions": 56
+      }
+    }
+  }
+}
