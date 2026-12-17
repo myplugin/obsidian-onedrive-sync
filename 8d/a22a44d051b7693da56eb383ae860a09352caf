@@ -1,0 +1,24 @@
+tests/cliPolyfills.test.ts
+  s_b2d4e553cf6160::t_e1c1332baa858a 1-14
+  s_b2d4e553cf6160::t_9813528b132e44 15
+cli/polyfills.ts
+  s_b2d4e553cf6160::t_9813528b132e44 34,83-85
+  s_b2d4e553cf6160::t_11515159e9f1e8 31-32,69-71
+  s_b2d4e553cf6160::t_17a6c5703807fd 68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "8da22a44d051b7693da56eb383ae860a09352caf",
+  "prompts": {},
+  "sessions": {
+    "s_b2d4e553cf6160": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_da22e41a8ffeNgZgNqwO8BM1VL",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "pef <pef@local>"
+    }
+  }
+}
