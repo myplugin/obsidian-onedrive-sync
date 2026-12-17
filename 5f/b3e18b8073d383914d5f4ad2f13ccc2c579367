@@ -1,0 +1,72 @@
+cli/README.md
+  s_b2d4e553cf6160::t_eada25af5ee655 112-130
+  s_b2d4e553cf6160::t_183a6f72dec9d3 69-70
+  s_b2d4e553cf6160::t_d5140b12fae128 27-28,81,83-88
+  s_b2d4e553cf6160::t_8505a6a9f3a4c7 35-40,43-47,52-53,55-67
+  s_b2d4e553cf6160::t_d72113f54e8b1b 68
+  s_b2d4e553cf6160::t_e96bcab601921e 71-73,78-80
+tests/cliLock.test.ts
+  s_b2d4e553cf6160::t_9813528b132e44 24,51,65
+  s_b2d4e553cf6160::t_9b7a60b96f7312 1-23,25-50,52-64
+tests/cliSyncPlanSummary.test.ts
+  s_b2d4e553cf6160::t_af661f4c365331 1-33
+  s_b2d4e553cf6160::t_55e593f7bc0404 34
+cli/resolve.ts
+  s_b2d4e553cf6160::t_9c50e2fdefbbb9 146,366
+  s_b2d4e553cf6160::t_81fbabe2af8fee 1-145,147-365
+cli/syncPlanSummary.ts
+  s_b2d4e553cf6160::t_55e593f7bc0404 40,51
+  s_b2d4e553cf6160::t_bf1befc601d393 1-39,41-50
+cli/conflictLogNode.ts
+  s_b2d4e553cf6160::t_9813528b132e44 24,30
+  s_b2d4e553cf6160::t_003db56bf96da9 1-23,25-29
+tests/cliResolve.test.ts
+  s_b2d4e553cf6160::t_38c7072d74ec1c 1-5,7-9,11-108
+  s_b2d4e553cf6160::t_9c50e2fdefbbb9 6,10,109
+cli/index.ts
+  s_b2d4e553cf6160::t_e6284b78f52b9b 8-9,13-14,20,22,28
+  s_b2d4e553cf6160::t_a0b9380afdd419 83-85,94-97
+cli/lock.ts
+  s_b2d4e553cf6160::t_9813528b132e44 13,74,78,115,123
+  s_b2d4e553cf6160::t_62c523a2d54f48 1-12,14-73,75-77,79-114,116-122
+tests/cliFsLocalNode.test.ts
+  s_b2d4e553cf6160::t_9813528b132e44 14,43-49,65,76-82,86
+  s_b2d4e553cf6160::t_7a9317424ee25d 1-13,15-42,50-64,66-75,83-85
+tests/cliConflictLogNode.test.ts
+  s_b2d4e553cf6160::t_5f71b3ca4872e0 1-37,42-51,53-54
+  s_b2d4e553cf6160::t_9813528b132e44 38-41,52,55
+cli/sync.ts
+  s_b2d4e553cf6160::t_27e5b3ac54a9bd 372-374
+  s_b2d4e553cf6160::t_700f21dc33001b 302-311,357,359,361-362,364-368,371,384,386-402,407
+  s_b2d4e553cf6160::t_53adf53d653b70 148,154,171,412,414-428,430,432-446
+  s_b2d4e553cf6160::t_5aff5f34fcbc08 101
+  s_b2d4e553cf6160::t_6f128677b4ed80 358
+  s_b2d4e553cf6160::t_55e593f7bc0404 429,431,447
+  s_b2d4e553cf6160::t_a93b2e442ab949 149-153
+  s_b2d4e553cf6160::t_88e60af57c4c38 360
+  s_b2d4e553cf6160::t_08d87673159d8e 363
+  s_b2d4e553cf6160::t_0ab71cc32a1846 369-370
+  s_b2d4e553cf6160::t_86563bcc6c0a67 375-377,381-383
+  s_b2d4e553cf6160::t_170a32502664a7 385
+  s_b2d4e553cf6160::t_1e18a59b199e95 403-406
+  s_b2d4e553cf6160::t_4842622867d749 413
+cli/fsLocalNode.ts
+  s_b2d4e553cf6160::t_2f0f271aacbecc 20,52-53,55,59-66,68-70,219-229,231-248
+  s_b2d4e553cf6160::t_9813528b132e44 23-27,67,206-209,230
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "5fb3e18b8073d383914d5f4ad2f13ccc2c579367",
+  "prompts": {},
+  "sessions": {
+    "s_b2d4e553cf6160": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_da22e41a8ffeNgZgNqwO8BM1VL",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "pef <pef@local>"
+    }
+  }
+}
