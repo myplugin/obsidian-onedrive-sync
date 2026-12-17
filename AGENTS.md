@@ -6,6 +6,7 @@ Guidance for AI agents working in `onedrive-vault-sync` — a OneDrive-only fork
 
 - `npm run dev` — esbuild watch
 - `npm run build` — `tsc -noEmit -skipLibCheck` typecheck + esbuild production build → `main.js`
+- `npm run build:cli` — headless CLI release bundle → `dist/index.js` (Node 18+; no `.map`, no smoke bundles)
 - `npm run typecheck` — standalone typecheck (also runs as part of `build`)
 - `npm run scan` — **门禁检查 (gate check)**: 7-item Obsidian scanner mirror (ESLint all rules + CSS !important + dep audit + lockfile sync + version consistency + installability + manifest fields). Exit 0 = clean.
 - `npm run format` — `biome check --write .` (formatter + linter)
@@ -41,7 +42,8 @@ The CI workflow (`.github/workflows/release.yml`) runs the same gate automatical
 ## Architecture
 
 - Entry point `src/main.ts` (~2.3k lines) — the Obsidian `Plugin` subclass, the only stateful file / only place with side effects.
-- All code lives in flat `src/`.
+- `cli/` — experimental headless Node CLI (no Obsidian): reuses `syncer` through `NodeFs`, `NodeDb`, and an `obsidian` stub. No UI and no sync-on-save; automatic sync is external scheduling (`sync --once`). See [`cli/README.md`](cli/README.md).
+- Plugin code lives in flat `src/`; the CLI adapter layer lives in `cli/`.
 - **License split within `src/`**: most of `src/` is Apache-2.0 (`src/LICENSE`). Five files are **PolyForm Strict 1.0.0** (source-available, see root `LICENSE.pro`): `src/sync.ts`, `src/conflictLogic.ts`, `src/fileContentHistory.ts`, `src/clearDupFiles.ts`, `src/settingsClearDupFiles.ts` (each carries a `// License: PolyForm Strict` header). Personal use is fine; distribution must respect the PolyForm terms. Never copy these into Apache-licensed derived works without honoring the license.
 - Per-cloud filesystem modules follow the `fs*.ts` pattern, all in `src/`:
   - `fsLocal` — vault local filesystem

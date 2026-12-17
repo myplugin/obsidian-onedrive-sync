@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node esbuild.config.mjs --watch",
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production && node scripts/verify-build.mjs",
+    "build:cli": "node esbuild.config.cli.mjs --release",
     "typecheck": "tsc -noEmit -skipLibCheck",
     "deploy": "node scripts/deploy.mjs",
     "format": "npx @biomejs/biome check --write .",

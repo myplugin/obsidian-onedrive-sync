@@ -1,7 +1,7 @@
 # OneDrive Sync Headless CLI:从 Obsidian 插件派生 Node CLI 的适配设计
 
 - **日期**:2026-10-16
-- **状态**:草案,待用户 review
+- **状态**:已实施(v1 部分,2026-12-10):A/B/C1/C3/D1 完成;C2 部分(login/status/sync --once/resolve/dry-run 已通,watch 未做);D2 待真实账户;E1 待许可决策。
 - **关联**:派生自 `2026-10-14-multi-audience-onedrive-support-design.md`——其 **Phase 3(手机 DCF)被本 spec 的"共享 DCF 模块"吸收**(见 §4.2);personal-only 决定沿用。另一会话的 `sync.ts` 类型清理 WIP 不在本 spec 范围。
 - **官方文档核验**:@librarian(ses_ebc1aff55ffeP2L4UzGDclPMzC),learn.microsoft.com + msal-node 源码(见 §2)。
 - **代码基线核验**:codegraph_explore(fsLocal/fsOnedrive/fsGetter/fsAll/localdb/baseTypes/esbuild.config.mjs 逐字源码,见 §5)。

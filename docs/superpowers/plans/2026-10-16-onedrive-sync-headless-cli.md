@@ -2,7 +2,7 @@
 
 - **关联 spec**:`docs/superpowers/specs/2026-10-16-onedrive-sync-headless-cli-design.md`
 - **日期**:2026-10-16
-- **状态**:草案,待 spec review 通过后开工;**Phase E 须先解 spec §4.4 许可证门**
+- **状态**:实施中(2026-12-10):A/B/C1/C3/D1 完成;C2 部分完成(login/status/sync --once/resolve/dry-run 已通,watch 未做);D2 待真实账户;E1 待许可决策
 - **不动**:`src/sync.ts`(另一会话的类型清理 WIP);本计划只新增 CLI 适配层 + 共享 DCF 模块,不改同步核心。
 - **2026-12-10 范围说明**:UI 与“保存即同步”不属于 CLI;自动同步由 cron / systemd timer / 容器循环调用 `sync --once` 完成,`--watch` 可延后。
 
@@ -15,12 +15,12 @@
 - [x] **B4** `obsidian` 桩生产化(`cli/obsidianStub.ts`,4 符号 fetch-backed) — ✅ done+verified (Milestone 1,smoke 通过;`Notice`/`moment` 等经 grep 确认不在 sync 子集,无需桩)
 - [x] **B5** smoke:纯 Node 下 `import` src + 真实目录 `walk`/`stat`/`readFile` — ✅ done (M1 import+graphRequest,M2 walk;NodeFs stat/readFile 经 walk-smoke)
 - [x] **C0** CLI polyfill(`cli/polyfills.ts`:`globalThis.window`+极简 `moment` shim `.toISOString(true)`+`.format()`) — ✅ done+verified (assembly-smoke:`unixTimeToStr` 两分支不抛)
-- [ ] **C1** `cli/index.ts` 装配四件套 + 调 `runSync`
-- [ ] **C2** `odsync` 命令(`login --device-code`/`sync --vault --once|--watch`/`status`/`resolve`)
-- [ ] **C3** CLI 配置文件(`~/.config/ods/config.json`,`0600`)+ `client_id`/authority env 注入
-- [ ] **D1** 独立 node-platform esbuild target(去 `nodeCryptoStubPlugin` 等 stub,`platform:"node"`)
-- [ ] **D2** 构建 smoke + 真实个人账户 DCF 登录 + 双向同步验证(交替运行,不并发)
-- [ ] **E1**(gated by §4.4)许可决策后:Docker 镜像 / 公开 npm
+- [x] **C1** `cli/index.ts` 装配四件套 + 调 `syncer` — ✅ done+verified(与 `main.ts:670` 的 21 参逐项对齐;sync-wiring-smoke 通过)
+- [ ] **C2** `odsync` 命令(`login --device-code`/`sync --vault --once|--watch`/`status`/`resolve`) — ⚠️ 部分:`login`/`status`/`sync --once`/`resolve`/`--dry-run` 已通;`--watch` 未实现(由外部调度替代)
+- [x] **C3** CLI 配置文件(`~/.config/ods/config.json`,`0600`)+ `client_id`/authority env 注入 — ✅ done+verified
+- [x] **D1** 独立 node-platform esbuild target(去 `nodeCryptoStubPlugin` 等 stub,`platform:"node"`) — ✅ done+verified(`npm run build:cli` → 单文件 `dist/index.js`)
+- [ ] **D2** 构建 smoke + 真实个人账户 DCF 登录 + 双向同步验证(交替运行,不并发) — ⏳ 待真实账户/凭据
+- [ ] **E1**(gated by §4.4)许可决策后:Docker 镜像 / 公开 npm — ⏳ 待许可决策
 
 ## Detail
 
