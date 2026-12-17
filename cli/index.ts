@@ -5,25 +5,28 @@
 //
 // Commands:
 //   ods login [--vault-name X]            → loginCommand (DCF → save config)
-//   ods sync --vault <path> --once        → syncCommand (full syncer wiring)
+//   ods sync --vault <path> --once [--force] [--dry-run] [--dry-run] → syncCommand (full syncer wiring)
+//   ods resolve --vault <path> ...        → resolveCommand (list / keep side)
 //   ods status                            → loadConfig → print auth summary
 //
 // Unknown / no args → usage + exit 1.
-// --dry-run / --watch are recognized but print "unsupported" (--once first;
-// Q3 scope).
+// --watch is recognized but prints "unsupported" (external scheduling is the
+// supported mode). --dry-run builds/prints the plan without writing.
 
 // MUST be first — sets window.moment before any src module the subcommands
 // import (sync.ts / login.ts pull baseTypes → unixTimeToStr → window.moment).
 import "./polyfills";
 
+import { DEFAULT_CONFIG_PATH, loadConfig } from "./config";
 import { loginCommand } from "./login";
+import { resolveCommand } from "./resolve";
 import { syncCommand } from "./sync";
-import { loadConfig, DEFAULT_CONFIG_PATH } from "./config";
 
 function printUsage(): void {
   console.log(`Usage:
   ods login [--vault-name <name>]
-  ods sync --vault <path> --once
+  ods sync --vault <path> --once [--force] [--dry-run]
+  ods resolve --vault <path> [--list | --keep-local <path> | --keep-remote <path>]
   ods status`);
 }
 
@@ -77,9 +80,9 @@ async function main(): Promise<void> {
 
     case "sync": {
       const { flags } = parseFlags(argv.slice(1));
-      // --dry-run / --watch are out of scope for C1b (--once first).
-      if (flags.has("dry-run") || flags.has("watch")) {
-        console.log("unsupported: --dry-run / --watch not implemented yet");
+      // --watch is out of scope: run `sync --once` from a scheduler instead.
+      if (flags.has("watch")) {
+        console.log("unsupported: --watch not implemented yet");
         process.exit(1);
       }
       const vaultPath = flags.get("vault");
@@ -88,7 +91,37 @@ async function main(): Promise<void> {
         printUsage();
         process.exit(1);
       }
-      await syncCommand(DEFAULT_CONFIG_PATH, { vaultPath });
+      await syncCommand(DEFAULT_CONFIG_PATH, {
+        vaultPath,
+        force: flags.has("force"),
+        dryRun: flags.has("dry-run"),
+      });
+      break;
+    }
+
+    case "resolve": {
+      const { flags } = parseFlags(argv.slice(1));
+      const vaultPath = flags.get("vault");
+      if (typeof vaultPath !== "string" || vaultPath === "") {
+        console.error("resolve requires --vault <path>");
+        printUsage();
+        process.exit(1);
+      }
+      const keepLocal = flags.get("keep-local");
+      const keepRemote = flags.get("keep-remote");
+      if (
+        (flags.has("keep-local") && typeof keepLocal !== "string") ||
+        (flags.has("keep-remote") && typeof keepRemote !== "string")
+      ) {
+        console.error("--keep-local / --keep-remote require a path");
+        printUsage();
+        process.exit(1);
+      }
+      await resolveCommand(vaultPath, {
+        list: flags.has("list"),
+        keepLocal: typeof keepLocal === "string" ? keepLocal : undefined,
+        keepRemote: typeof keepRemote === "string" ? keepRemote : undefined,
+      });
       break;
     }
 
@@ -119,6 +152,10 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  console.error(err);
+  const message = err instanceof Error ? err.message : String(err);
+  console.error(message);
+  if (process.env.ODS_DEBUG === "1" && err instanceof Error && err.stack) {
+    console.error(err.stack);
+  }
   process.exit(1);
 });

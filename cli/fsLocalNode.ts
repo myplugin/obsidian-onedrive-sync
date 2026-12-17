@@ -17,9 +17,14 @@
 // consumes them without shape drift; typecheck will NOT catch a missing field,
 // so the field set here is deliberately copied field-for-field.
 
+import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { type Entity, type RenameOpts, isDebugFolderPath } from "../src/baseTypes";
+import {
+  type Entity,
+  type RenameOpts,
+  isDebugFolderPath,
+} from "../src/baseTypes";
 import { FakeFs } from "../src/fsAll";
 import type { Profiler } from "../src/profiler";
 
@@ -44,11 +49,25 @@ export class NodeFs extends FakeFs {
   kind = "local" as const;
   vaultRootPath: string;
   profiler: Profiler | undefined;
+  /** When set, rm() moves entries here instead of deleting permanently. */
+  trashDir: string | undefined;
 
-  constructor(vaultRootPath: string, profiler?: Profiler) {
+  constructor(vaultRootPath: string, profiler?: Profiler, trashDir?: string) {
     super();
     this.vaultRootPath = vaultRootPath;
     this.profiler = profiler;
+    const resolvedTrash = trashDir ? path.resolve(trashDir) : undefined;
+    const resolvedVault = path.resolve(vaultRootPath);
+    if (
+      resolvedTrash !== undefined &&
+      (resolvedTrash === resolvedVault ||
+        resolvedTrash.startsWith(resolvedVault + path.sep))
+    ) {
+      throw new Error(
+        `trashDir must be outside the vault (got ${resolvedTrash})`
+      );
+    }
+    this.trashDir = resolvedTrash;
   }
 
   /** Resolve a vault-relative key to an absolute filesystem path.
@@ -184,7 +203,10 @@ export class NodeFs extends FakeFs {
     // Buffer → ArrayBuffer. buf.buffer is the shared pool backing; slice the
     // exact [byteOffset, byteOffset+byteLength) range so callers don't see
     // neighboring pool bytes. Mirrors misc.bufferToArrayBuffer.
-    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+    return buf.buffer.slice(
+      buf.byteOffset,
+      buf.byteOffset + buf.byteLength
+    ) as ArrayBuffer;
   }
 
   async rename(key1: string, key2: string, _opts?: RenameOpts): Promise<void> {
@@ -194,11 +216,36 @@ export class NodeFs extends FakeFs {
   }
 
   async rm(key: string): Promise<void> {
-    // DIVERGENCE from fsLocal: fsLocal moves to Obsidian trash
-    // (vault.adapter.trashLocal / trashSystem). The CLI has no Obsidian trash,
-    // so this is a DIRECT recursive delete (fs.rm recursive+force). Deliberate
-    // CLI divergence — documented, not faked.
-    await fs.rm(this.resolve(key), { recursive: true, force: true });
+    const src = this.resolve(key);
+    if (this.trashDir === undefined) {
+      // No trash configured: preserve the original CLI behavior.
+      await fs.rm(src, { recursive: true, force: true });
+      return;
+    }
+
+    const rel = key.replace(/\/+$/, "");
+    if (rel === "") {
+      throw new Error("refusing to trash the vault root");
+    }
+    const dest = path.join(this.trashDir, `${Date.now()}-${randomUUID()}`, rel);
+    try {
+      await fs.mkdir(path.dirname(dest), { recursive: true });
+      await fs.rename(src, dest);
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (code === "ENOENT") {
+        // The entry vanished before we could move it; deletion is already
+        // the desired end state.
+        return;
+      }
+      if (code === "EXDEV") {
+        // Trash is on another filesystem: copy then remove.
+        await fs.cp(src, dest, { recursive: true });
+        await fs.rm(src, { recursive: true, force: true });
+        return;
+      }
+      throw e;
+    }
   }
 
   async checkConnect(_callbackFunc?: (err: unknown) => void): Promise<boolean> {

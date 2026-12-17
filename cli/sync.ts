@@ -17,25 +17,33 @@
 // imported it is a no-op.
 import "./polyfills";
 
+import crypto from "node:crypto";
 import { promises as fs } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import crypto from "node:crypto";
 
+import pkg from "../package.json";
 import type {
   RemotelySavePluginSettings,
   SyncTriggerSourceType,
 } from "../src/baseTypes";
-import { FakeFsOnedrive } from "../src/fsOnedrive";
 import { FakeFsEncrypt } from "../src/fsEncrypt";
-import { syncer } from "../src/sync";
+import { FakeFsOnedrive } from "../src/fsOnedrive";
 import { getPrevRemoteEntities } from "../src/localdb";
-import { NodeFs } from "./fsLocalNode";
-import { NodeDb } from "./dbNode";
+import { type SyncPlanType, syncer } from "../src/sync";
 import { loadConfig, saveConfig } from "./config";
+import { appendConflictLogToVault } from "./conflictLogNode";
+import { NodeDb } from "./dbNode";
+import { NodeFs } from "./fsLocalNode";
+import { acquireRunLock } from "./lock";
+import { summarizeSyncPlan } from "./syncPlanSummary";
 
 export interface SyncOpts {
   vaultPath: string;
+  /** Bypass protectModifyPercentage (intentional mass changes). */
+  force?: boolean;
+  /** Build and print the plan; skip all local/remote writes. */
+  dryRun?: boolean;
 }
 
 // Per-user, XDG-consistent state dir. NOT in the vault — keeps the vault
@@ -51,7 +59,10 @@ function defaultDbDir(): string {
 // — the CLI derives it deterministically so a fresh `sync` needs no prior
 // state. PINNED.
 export function deriveVaultRandomID(vaultPath: string): string {
-  return crypto.createHash("sha1").update(path.resolve(vaultPath)).digest("hex");
+  return crypto
+    .createHash("sha1")
+    .update(path.resolve(vaultPath))
+    .digest("hex");
 }
 
 // Mirror main.ts:1906 getCurrProfileID(): `${serviceType}-default-1`.
@@ -87,7 +98,7 @@ export interface SyncerArgs {
   fsEncrypt: FakeFsEncrypt;
   profiler: undefined;
   db: NodeDb;
-  triggerSource: "manual";
+  triggerSource: SyncTriggerSourceType;
   profileID: string;
   vaultRandomID: string;
   configDir: string;
@@ -98,7 +109,7 @@ export interface SyncerArgs {
   getProtectModifyPercentageErrorStrFunc: (
     percentage: number,
     modified: number,
-    total: number,
+    total: number
   ) => string;
   markIsSyncingFunc: (isSyncing: boolean) => void;
   notifyFunc: (s: SyncTriggerSourceType, step: number) => Promise<void>;
@@ -110,7 +121,7 @@ export interface SyncerArgs {
     counter: number,
     total: number,
     key: string,
-    decision: string | undefined,
+    decision: string | undefined
   ) => Promise<void>;
   isFileDirtyOpen: (filePath: string) => boolean;
 }
@@ -120,13 +131,27 @@ export interface SyncerArgs {
 // call). Returns a tuple typed so a missing/extra arg is a compile error.
 export async function buildSyncerArgs(
   configPath: string,
-  opts: SyncOpts,
-): Promise<{ args: SyncerArgs; db: NodeDb; settings: RemotelySavePluginSettings }> {
+  opts: SyncOpts
+): Promise<{
+  args: SyncerArgs;
+  db: NodeDb;
+  settings: RemotelySavePluginSettings;
+}> {
   const { vaultPath } = opts;
 
   // --- load config + force content-only ---
   const settings = await loadConfig(configPath);
   forceContentOnly(settings);
+  if (opts.force === true) {
+    // -1 disables the guard in sync.ts (`protectModifyPercentage >= 0`).
+    settings.protectModifyPercentage = -1;
+  }
+  if (
+    (settings.onedrive.accessToken ?? "") === "" ||
+    (settings.onedrive.refreshToken ?? "") === ""
+  ) {
+    throw new Error("Not logged in. Run `ods login` first.");
+  }
 
   // --- vault identity ---
   const vaultRandomID = deriveVaultRandomID(vaultPath);
@@ -134,10 +159,16 @@ export async function buildSyncerArgs(
   const vaultName = path.basename(path.resolve(vaultPath));
   const configDir = path.join(vaultPath, ".obsidian");
   const selfPluginId = "onedrive-vault-sync";
-  const pluginVersion = "0.6.33-cli";
+  const pluginVersion = `${pkg.version}-cli`;
 
   // --- adapters ---
-  const fsLocal = new NodeFs(vaultPath);
+  // Deletions go to a per-vault trash directory outside the vault, mirroring
+  // the plugin's trash behavior (no permanent delete by default).
+  const fsLocal = new NodeFs(
+    vaultPath,
+    undefined,
+    path.join(homedir(), ".config", "ods", "trash", vaultRandomID)
+  );
 
   const dbDir = defaultDbDir();
   await fs.mkdir(dbDir, { recursive: true });
@@ -165,45 +196,52 @@ export async function buildSyncerArgs(
     settings.onedrive,
     vaultName,
     configSaver,
-    prevRemoteEntities,
+    prevRemoteEntities
   );
 
-  // FAKEFSENCRYPT — UNENCRYPTED passthrough. Mirrors main.ts:329-333
-  // EXACTLY:
+  // FAKEFSENCRYPT — mirrors main.ts:329-333:
   //   new FakeFsEncrypt(fsRemote, settings.password ?? "",
   //                     settings.encryptionMethod ?? "rclone-base64")
   // The CLI config defaults password="" (config.ts:65) → isPasswordEmpty()
-  // returns true → every encrypt/decrypt branch returns content UNCHANGED
-  // (fsEncrypt.ts:191-198 _dealWithWalk, :324-332 writeFile, :367-368
-  // readFile, :592-594 _encryptName). isPasswordOk() returns {ok:true} on
-  // an empty or likely-unencrypted remote (fsEncrypt.ts:131-144). The
-  // sync.ts:2813 invariant `fsEncrypt.innerFs !== fsRemote` is satisfied
-  // because the constructor (fsEncrypt.ts:89) assigns this.innerFs=innerFs.
+  // returns true → every encrypt/decrypt branch returns content UNCHANGED.
+  // With a password, rclone-base64 uses CipherRclone's in-process fallback
+  // (no Web Worker under Node) and openssl-base64 uses Node's WebCrypto via
+  // the window shim. The sync.ts invariant `fsEncrypt.innerFs !== fsRemote`
+  // is satisfied because the constructor assigns this.innerFs=innerFs.
   const fsEncrypt = new FakeFsEncrypt(
     fsRemote,
     settings.password ?? "",
-    settings.encryptionMethod ?? "rclone-base64",
+    settings.encryptionMethod ?? "rclone-base64"
   );
 
   // --- UI hooks: CLI no-ops (spec §4.6) ---
   const getProtectModifyPercentageErrorStrFunc = (
-    _percentage: number,
-    _modified: number,
-    _total: number,
+    percentage: number,
+    modified: number,
+    total: number
   ): string => {
-    // No protect-modify guard in CLI (no user to prompt). Empty string →
-    // the check in syncer passes (no error → proceed).
-    return "";
+    // No UI to prompt, so abort with an actionable message. The plugin shows a
+    // notice and asks the user; a scheduled CLI run must fail instead.
+    const pct = total > 0 ? ((modified * 100) / total).toFixed(1) : "?";
+    return (
+      `Sync aborted: ${modified}/${total} files (${pct}%) exceed the ` +
+      `protect-modify threshold (${percentage}%). Adjust ` +
+      `protectModifyPercentage in ~/.config/ods/config.json, or run with ` +
+      `--force for an intentional mass change.`
+    );
   };
   const markIsSyncingFunc = (_isSyncing: boolean): void => {
     // No UI flag to flip in the CLI. No-op.
   };
-  const notifyFunc = async (_s: SyncTriggerSourceType, step: number): Promise<void> => {
+  const notifyFunc = async (
+    _s: SyncTriggerSourceType,
+    step: number
+  ): Promise<void> => {
     console.log(`[sync] step ${step}`);
   };
   const errNotifyFunc = async (
     _s: SyncTriggerSourceType,
-    error: Error,
+    error: Error
   ): Promise<void> => {
     console.error(`[sync error] ${error.message}`);
   };
@@ -212,7 +250,7 @@ export async function buildSyncerArgs(
     counter: number,
     total: number,
     key: string,
-    _decision: string | undefined,
+    _decision: string | undefined
   ): Promise<void> => {
     if (counter % 50 === 0 || counter === total) {
       console.log(`  ${counter}/${total} ${key}`);
@@ -230,7 +268,7 @@ export async function buildSyncerArgs(
     fsEncrypt,
     profiler: undefined,
     db,
-    triggerSource: "manual",
+    triggerSource: opts.dryRun === true ? "dry" : "manual",
     profileID,
     vaultRandomID,
     configDir,
@@ -253,60 +291,159 @@ export async function buildSyncerArgs(
 
 export async function syncCommand(
   configPath: string,
-  opts: SyncOpts,
+  opts: SyncOpts
 ): Promise<void> {
-  const { args, db } = await buildSyncerArgs(configPath, opts);
-
-  // 21 positional args — matches sync.ts:2738-2778 signature + main.ts:670
-  // call site field-for-field. ribboonFunc/statusBarFunc are undefined
-  // (syncer treats them as optional no-ops via ?.).
+  // Serialize runs for the same vault. A scheduled run can outlive its
+  // interval; overlapping runs would race the state DB and local files.
+  const lock = await acquireRunLock(path.dirname(configPath), opts.vaultPath);
   try {
-    const result = await syncer(
-      args.fsLocal,
-      args.fsRemote,
-      args.fsEncrypt,
-      args.profiler,
-      args.db,
-      args.triggerSource,
-      args.profileID,
-      args.vaultRandomID,
-      args.configDir,
-      args.selfPluginId,
-      args.settings,
-      args.pluginVersion,
-      args.configSaver,
-      args.getProtectModifyPercentageErrorStrFunc,
-      args.markIsSyncingFunc,
-      args.notifyFunc,
-      args.errNotifyFunc,
-      args.ribboonFunc,
-      args.statusBarFunc,
-      args.callbackSyncProcess,
-      args.isFileDirtyOpen,
-    );
+    const { args, db } = await buildSyncerArgs(configPath, opts);
 
-    // syncer returns { conflictsEncountered: ConflictLogEntry[] }
-    // (sync.ts:2993). Surface a one-line summary.
-    const conflicts = result?.conflictsEncountered ?? [];
-    if (conflicts.length > 0) {
-      console.log(
-        `sync complete with ${conflicts.length} conflict(s):`,
-        conflicts.map((c) => c.key).slice(0, 5).join(", "),
+    // `--dry-run` uses syncer's existing "dry" trigger: steps 0-6 build the
+    // plan, step 7 skips every write/delete. walk() advances deltaLink, so
+    // restore it afterwards; otherwise the next real run could skip the
+    // changes this dry run observed.
+    const originalDeltaLink = args.settings.onedrive.deltaLink;
+    const planKeysBefore =
+      opts.dryRun === true
+        ? new Set(await args.db.syncPlansTbl.keys())
+        : new Set<string>();
+
+    // syncer reports step/file errors through errNotifyFunc and keeps going.
+    // Track them so a scheduled run exits nonzero instead of printing
+    // "sync complete" after a failed connection or a partial transfer.
+    let syncError: Error | undefined;
+    const originalErrNotify = args.errNotifyFunc;
+    args.errNotifyFunc = async (source, error) => {
+      syncError = error;
+      await originalErrNotify(source, error);
+    };
+
+    // 21 positional args — matches sync.ts:2738-2778 signature + main.ts:670
+    // call site field-for-field. ribboonFunc/statusBarFunc are undefined
+    // (syncer treats them as optional no-ops via ?.).
+    try {
+      const result = await syncer(
+        args.fsLocal,
+        args.fsRemote,
+        args.fsEncrypt,
+        args.profiler,
+        args.db,
+        args.triggerSource,
+        args.profileID,
+        args.vaultRandomID,
+        args.configDir,
+        args.selfPluginId,
+        args.settings,
+        args.pluginVersion,
+        args.configSaver,
+        args.getProtectModifyPercentageErrorStrFunc,
+        args.markIsSyncingFunc,
+        args.notifyFunc,
+        args.errNotifyFunc,
+        args.ribboonFunc,
+        args.statusBarFunc,
+        args.callbackSyncProcess,
+        args.isFileDirtyOpen
       );
-    } else {
-      console.log("sync complete, no conflicts");
+
+      // syncer returns { conflictsEncountered: ConflictLogEntry[] }
+      // (sync.ts:2993). The plugin appends these to the vault-root log in
+      // main.ts; the CLI calls syncer directly, so append them here. Resolve
+      // conflicts manually (the review sidebar is plugin-only).
+      const conflicts = result?.conflictsEncountered ?? [];
+      if (opts.dryRun === true && syncError === undefined) {
+        await printDryRunPlan(db, args.vaultRandomID, planKeysBefore);
+      }
+      if (opts.dryRun !== true && conflicts.length > 0) {
+        try {
+          await appendConflictLogToVault(opts.vaultPath, conflicts);
+        } catch (e) {
+          console.error(
+            `warning: could not append the conflict log: ${
+              e instanceof Error ? e.message : String(e)
+            }`
+          );
+        }
+      }
+      if (syncError !== undefined) {
+        throw syncError;
+      }
+      if (opts.dryRun === true) {
+        console.log("dry run complete (no changes were applied)");
+      } else if (conflicts.length > 0) {
+        console.log(
+          `sync complete with ${conflicts.length} conflict(s):`,
+          conflicts
+            .map((c) => c.key)
+            .slice(0, 5)
+            .join(", ")
+        );
+      } else {
+        console.log("sync complete, no conflicts");
+      }
+    } finally {
+      // Clean shutdown: restore the delta cursor after a dry run, then flush
+      // pending DB writes (NodeDb debounces setItem bursts; without flush, the
+      // last <80ms of writes would be lost on process exit). Also
+      // fsEncrypt.closeResources() — the plugin does this in its finally
+      // (main.ts:737); mirror it for the rclone cipher case.
+      if (opts.dryRun === true) {
+        try {
+          args.settings.onedrive.deltaLink = originalDeltaLink;
+          await args.configSaver();
+        } catch (e) {
+          console.error(
+            `warning: could not restore the delta cursor: ${
+              e instanceof Error ? e.message : String(e)
+            }`
+          );
+        }
+      }
+      try {
+        await args.fsEncrypt.closeResources();
+      } catch {
+        // Best-effort — a close failure must not mask the sync result.
+      }
+      await db.flushAll();
     }
   } finally {
-    // Clean shutdown: flush any pending DB writes (NodeDb debounces
-    // setItem bursts; without flush, the last <80ms of writes would be
-    // lost on process exit). Also fsEncrypt.closeResources() — the plugin
-    // does this in its finally (main.ts:737); mirror it for the rclone
-    // cipher case (no-op when unencrypted).
-    try {
-      await args.fsEncrypt.closeResources();
-    } catch {
-      // Best-effort — a close failure must not mask the sync result.
-    }
-    await db.flushAll();
+    await lock.release();
+  }
+}
+
+async function printDryRunPlan(
+  db: NodeDb,
+  vaultRandomID: string,
+  keysBefore: Set<string>
+): Promise<void> {
+  const keys = await db.syncPlansTbl.keys();
+  const newKeys = keys.filter(
+    (key) => key.startsWith(`${vaultRandomID}\t`) && !keysBefore.has(key)
+  );
+  if (newKeys.length === 0) {
+    console.log("dry run: no changes detected");
+    return;
+  }
+
+  newKeys.sort((a, b) => Number(a.split("\t")[1]) - Number(b.split("\t")[1]));
+  const latestKey = newKeys[newKeys.length - 1];
+  const record = await db.syncPlansTbl.getItem<{ syncPlan: string }>(latestKey);
+  if (record?.syncPlan === undefined) {
+    console.log("dry run: no plan recorded");
+    return;
+  }
+
+  const summary = summarizeSyncPlan(
+    JSON.parse(record.syncPlan) as SyncPlanType
+  );
+  console.log(
+    `dry run: ${summary.total} entries, ${summary.changed} would change`
+  );
+  for (const entry of summary.sample) {
+    console.log(`  ${entry.decision} ${entry.key}`);
+  }
+  if (summary.changed > summary.sample.length) {
+    console.log(`  ... and ${summary.changed - summary.sample.length} more`);
   }
 }
