@@ -1,0 +1,77 @@
+cli/lock.ts
+  s_52d11a19704271::t_2da0f612fa014b 13,42,105
+cli/smoke.ts
+  s_52d11a19704271::t_db93d02004efd9 57,59-62
+  s_52d11a19704271::t_a0bba9d18f9fb6 35,45
+  s_52d11a19704271::t_bf7e041e819829 21-28,31,36-37,41,46-47
+  s_52d11a19704271::t_dc800eddb297f4 91,96,102
+scripts/obsidian-scan.mjs
+  s_52d11a19704271::t_c9505cd55e2c8d 27
+cli/sync.ts
+  s_52d11a19704271::t_b5ca9a9f959b2d 178,248,254,264,370,381,383-384,387,390,403,432,440,447,451,454
+cli/config.ts
+  s_52d11a19704271::t_3a45fd0fbd6893 23,29
+cli/db-smoke.ts
+  s_52d11a19704271::t_37908f5de20fe2 17-18,21,73,94,100
+cli/login.ts
+  s_52d11a19704271::t_af46ead111a2b7 45-52,98,108,111
+cli/walk-smoke.ts
+  s_52d11a19704271::t_f23b754de6a46c 44
+  s_52d11a19704271::t_8c43764254a4a9 15-16,19,82
+cli/nodeModules.ts
+  s_52d11a19704271::t_5bd840f09029e4 30-36
+cli/polyfills.ts
+  s_52d11a19704271::t_10ebef207a6cdd 69,71-72,75-79,84-85
+cli/conflictLogNode.ts
+  s_52d11a19704271::t_8bc3c83cbde409 13
+cli/resolve.ts
+  s_52d11a19704271::t_f610b85930e5ab 340
+  s_52d11a19704271::t_d127a229932971 298,314,317,339,355,358,361,363
+cli/sync-wiring-smoke.ts
+  s_52d11a19704271::t_15662f9699f29a 72,120,124,137,181,194,200
+cli/output.ts
+  s_52d11a19704271::t_4aeb8fe5f1f282 1-6,11-27
+  s_52d11a19704271::t_61061f4ac684c2 7-10
+cli/index.ts
+  s_52d11a19704271::t_1d3928e805f8ed 86,91,107,117,139,149,157,159
+cli/assembly-smoke.ts
+  s_52d11a19704271::t_acc708bc975b17 96,102
+cli/globalObject.ts
+  s_52d11a19704271::t_580f374a72d64d 1-5,10-18
+  s_52d11a19704271::t_afd1ee75f6f954 19
+  s_52d11a19704271::t_f6bc348bf662fb 6-9,20-22
+cli/fsLocalNode.ts
+  s_52d11a19704271::t_e382adf8126d07 135,210,231-235,240
+cli/login-smoke.ts
+  s_52d11a19704271::t_f5add78fd6251a 62,139-141,143,147,155,161
+cli/obsidianStub.ts
+  s_52d11a19704271::t_a996b47fc90fb7 58,71,93,118
+cli/dbNode.ts
+  s_52d11a19704271::t_77da6454aeb53c 21-22,53-57,73,100,139-140,163,234
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "464ed660b9e25f872a88ba29ad9df1ba6455b118",
+  "prompts": {},
+  "humans": {
+    "h_77bd96c5a60e28": {
+      "author": "pef <pef@local>"
+    }
+  },
+  "sessions": {
+    "s_52d11a19704271": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7c37de53ffeWc6oXB3AUn7ufD",
+        "model": "deepseek-v4.1-flash-1214"
+      },
+      "human_author": "pef <pef@local>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4.1-flash-1214":{"additions":955,"deletions":731}},
+        "stats_total_additions": 955,
+        "stats_total_deletions": 731
+      }
+    }
+  }
+}
