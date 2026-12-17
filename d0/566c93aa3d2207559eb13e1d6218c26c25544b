@@ -1,0 +1,23 @@
+tests/cliObsidianStub.test.ts
+  s_b2d4e553cf6160::t_9813528b132e44 30-32,39,51,70,73
+  s_b2d4e553cf6160::t_27201cdfdfdc29 1-29,33-38,40-50,52-69,71-72
+cli/obsidianStub.ts
+  s_b2d4e553cf6160::t_9813528b132e44 85
+  s_b2d4e553cf6160::t_60982c957c8bfc 97-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "d0566c93aa3d2207559eb13e1d6218c26c25544b",
+  "prompts": {},
+  "sessions": {
+    "s_b2d4e553cf6160": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_da22e41a8ffeNgZgNqwO8BM1VL",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "pef <pef@local>"
+    }
+  }
+}
