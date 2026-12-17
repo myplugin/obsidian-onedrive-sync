@@ -1,0 +1,37 @@
+versions.json
+  s_52d11a19704271::t_28db587901963c 33-34
+manifest-beta.json
+  s_52d11a19704271::t_1c09cf38012e8c 4
+package.json
+  s_52d11a19704271::t_ce9a989855a701 3
+manifest.json
+  s_52d11a19704271::t_a0946776db6ecc 4
+package-lock.json
+  s_52d11a19704271::t_88d981b7d3f54f 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "7d82e620c082d4d19233c77bbf295360d551c042",
+  "prompts": {},
+  "humans": {
+    "h_77bd96c5a60e28": {
+      "author": "pef <pef@local>"
+    }
+  },
+  "sessions": {
+    "s_52d11a19704271": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7c37de53ffeWc6oXB3AUn7ufD",
+        "model": "deepseek-v4.1-flash-1214"
+      },
+      "human_author": "pef <pef@local>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4.1-flash-1214":{"additions":5,"deletions":4}},
+        "stats_total_additions": 5,
+        "stats_total_deletions": 4
+      }
+    }
+  }
+}
