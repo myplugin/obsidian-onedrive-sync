@@ -28,10 +28,10 @@
 // (before any src module whose module-load or runtime path calls unixTimeToStr).
 // Guarded against double-install.
 
+import { webcrypto } from "node:crypto";
+
 // Minimal moment shim: covers EXACTLY toISOString(keepOffset?) + format().
-function momentShim(
-  input: number | string | Date,
-): {
+function momentShim(input: number | string | Date): {
   toISOString: (keepOffset?: boolean) => string;
   format: () => string;
 } {
@@ -65,6 +65,10 @@ const windowShim = {
   moment: momentShim,
   setTimeout,
   clearTimeout,
+  // openssl-base64 encryption uses window.crypto.subtle/getRandomValues.
+  // Node 18+ exposes WebCrypto; fall back to node:crypto's webcrypto for
+  // older/edge builds.
+  crypto: globalThis.crypto ?? webcrypto,
 };
 
 if (
@@ -76,12 +80,12 @@ if (
 } else {
   // window exists already — add any missing keys (don't overwrite present
   // ones, in case a richer shim already installed some).
-  const existing = (globalThis as unknown as { window: Record<string, unknown> }).window;
+  const existing = (
+    globalThis as unknown as { window: Record<string, unknown> }
+  ).window;
   for (const [k, v] of Object.entries(windowShim)) {
     if (typeof existing[k] === "undefined") {
       existing[k] = v;
     }
   }
 }
-
-export {};
