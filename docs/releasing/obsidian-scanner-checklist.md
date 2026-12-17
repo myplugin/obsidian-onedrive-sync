@@ -10,11 +10,13 @@
 npm run scan
 ```
 
-这会运行 `scripts/obsidian-scan.mjs`,执行 **3 类检查**:ESLint(TS/JS 规则)、CSS lint(`!important` 检测)、dependency audit(生产依赖漏洞)。退出码 0 = 全部干净;非 0 = 有警告。
+这会运行 `scripts/obsidian-scan.mjs`,执行 **7 项检查**:ESLint(TS/JS 规则,覆盖 `src/**/*.ts` 与 `cli/**/*.ts`)、CSS lint(`!important` 检测)、dependency audit(生产依赖漏洞)、lockfile 同步、版本一致性、可安装性(`npm ci --dry-run`)、manifest 字段校验。退出码 0 = 全部干净;非 0 = 有警告。
 
 ### 为什么需要单独的 `scan` 脚本?
 
-`eslint.config.mjs` 用 `obsidianmd.configs.recommended`(默认配置),但**故意关闭**了部分规则(`any`/`unsafe-*`/`assertion`/`unbound-method`),防止 `eslint --fix` 误改 `any` 风格的代码。扫描器用的是 **默认配置**(全部 ON),所以 `scan` 脚本重新启用这些关闭的规则来匹配扫描器视图。CSS lint 和 dependency audit 是 ESLint 之外的检查项,`scan` 脚本一并执行。
+`eslint.config.mjs` 用 `obsidianmd.configs.recommended`(默认配置),仅对 `src/settings.ts` 关闭了 `prefer-setting-definitions`(保留命令式 one-click tabbed `display()`;外部扫描器仍会报这一条已知 Warning)。扫描器用的是 **默认配置**(全部 ON),`scan` 脚本遍历 `src/` 和 `cli/` 以匹配扫描器视图。CSS lint、dependency audit、lockfile、版本、可安装性和 manifest 校验是 ESLint 之外的检查项,`scan` 脚本一并执行。
+
+> `cli/` 是 Node-only 适配层:Node 内置模块统一通过 `cli/nodeModules.ts` 的 `Platform.isDesktop` 守卫加载,输出走 `cli/output.ts` 的 stdio,不要直接新增 `import "node:*"` 或 `console.*`,否则门禁会重新报错。
 
 ### 官方资源
 
@@ -26,7 +28,7 @@ npm run scan
 
 ## 2. 扫描器检查什么?
 
-扫描器检查 **3 类**:ESLint(TS/JS 规则)、CSS lint(`!important`)、dependency audit(依赖漏洞)。
+扫描器检查 **7 项**:ESLint(TS/JS 规则)、CSS lint(`!important`)、dependency audit(依赖漏洞)、lockfile 同步、版本一致性、可安装性、manifest 字段校验。
 
 ### 阻断性 Error(提交后被标记为"风险插件")
 - `no-unsanitized` — innerHTML 必须用 `sanitizeHTMLToDom`
@@ -112,18 +114,33 @@ npm run scan
 
 ---
 
-## 5. 验证命令
+## 5. 验证命令 / Release 前本地检查
+
+每次 push 前以及**发布 release 版之前**，先运行完整门禁（全部为 0 warning / 0 error / 0 failure 才可继续）：
 
 ```bash
-# 本地扫描器视图(所有规则 ON)
+# 1. 本地扫描器视图(7 项,含 src + cli ESLint)
 npm run scan
 
-# 类型检查
+# 2. 类型检查
 npm run typecheck
 
-# 测试
+# 3. 测试
 npm test
 
-# 构建(注意:VAULT_PATH 在 .env 中会自动部署到 vault)
+# 4. 插件构建(注意:VAULT_PATH 在 .env 中会自动部署到 vault,
+#    本地发布前检查时先把 .env 移开,结束后恢复)
 npm run build
+
+# 5. CLI 构建 + smoke(改动 cli/ 时必跑)
+node esbuild.config.cli.mjs
+node dist/smoke.js
+node dist/walk-smoke.js
+node dist/db-smoke.js
+node dist/assembly-smoke.js
+node dist/login-smoke.js
+node dist/sync-wiring-smoke.js
+npm run build:cli
 ```
+
+Release 顺序：版本同步更新 `package.json` / `manifest.json` / `manifest-beta.json` / `versions.json` → 跑完上面全部门禁 → commit/push → 打与 `manifest.json` 版本一致的 tag 并 push（`.github/workflows/release.yml` 会在 tag push 时再次自动执行 `npm ci → npm run scan → npm run build → 校验 tag/manifest 版本 → release`）。

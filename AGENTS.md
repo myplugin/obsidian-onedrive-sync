@@ -19,7 +19,7 @@ Guidance for AI agents working in `onedrive-vault-sync` — a OneDrive-only fork
 When the user says "门禁检查", "gate check", "检查一下", "push 前检查", or similar, run the **full gate** before any push:
 
 ```bash
-npm run scan       # 7 checks: ESLint + CSS + deps + lockfile + version + installability + manifest
+npm run scan       # 7 checks: ESLint (src + cli) + CSS + deps + lockfile + version + installability + manifest
 npm run typecheck  # tsc 0 errors
 npm test           # all tests pass
 npm run build      # tsc + esbuild + verify-build (move .env aside first: MV .env .env.bak; restore after)
@@ -27,7 +27,9 @@ npm run build      # tsc + esbuild + verify-build (move .env aside first: MV .en
 
 All 4 must pass (0 warnings/errors/failures). Report each result. Only green → safe to push.
 
-The CI workflow (`.github/workflows/release.yml`) runs the same gate automatically on tag push: `npm ci → npm run scan → npm run build → verify version → release`. If any check fails, no release is created.
+When `cli/` is touched (and **before every release**), also run the CLI build + all smoke bundles (`node esbuild.config.cli.mjs`, then `smoke.js`, `walk-smoke.js`, `db-smoke.js`, `assembly-smoke.js`, `login-smoke.js`, `sync-wiring-smoke.js`, plus `npm run build:cli`). Full checklist: [`docs/releasing/obsidian-scanner-checklist.md`](docs/releasing/obsidian-scanner-checklist.md) §5.
+
+The CI workflow (`.github/workflows/release.yml`) runs the same gate automatically on tag push: `npm ci → npm run scan → npm run build → verify version → release`. If any check fails, no release is created. Before tagging a release, run the full local gate above (and CLI smokes) first.
 
 ### Before pushing: mandatory workflow
 
