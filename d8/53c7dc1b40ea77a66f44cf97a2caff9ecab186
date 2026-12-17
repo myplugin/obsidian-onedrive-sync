@@ -1,0 +1,30 @@
+esbuild.config.cli.mjs
+  s_b2d4e553cf6160::t_3b9677f8173c9b 26,50-54,77,92
+  s_b2d4e553cf6160::t_25116272e59085 78-87,94-96,104,121-123,125
+  s_b2d4e553cf6160::t_9813528b132e44 23,124
+  s_b2d4e553cf6160::t_2d5c4ff4ff05dc 88
+docs/superpowers/specs/2026-10-16-onedrive-sync-headless-cli-design.md
+  s_b2d4e553cf6160::t_e6000aed8014bd 4
+docs/superpowers/plans/2026-10-16-onedrive-sync-headless-cli.md
+  s_b2d4e553cf6160::t_5f6feeedcebfcb 5
+package.json
+  s_b2d4e553cf6160::t_5cc9ad41c28c20 8
+AGENTS.md
+  s_b2d4e553cf6160::t_ebcc5c48e42041 9,45-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "d853c7dc1b40ea77a66f44cf97a2caff9ecab186",
+  "prompts": {},
+  "sessions": {
+    "s_b2d4e553cf6160": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_da22e41a8ffeNgZgNqwO8BM1VL",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "pef <pef@local>"
+    }
+  }
+}
