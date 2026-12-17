@@ -1,0 +1,24 @@
+src/encryptRClone.ts
+  s_b2d4e553cf6160::t_1574058f1db468 61-65,111-113,154-156,201,206-207,254-257
+  s_b2d4e553cf6160::t_9813528b132e44 202-205
+  s_b2d4e553cf6160::t_3a75a480b7bd12 34-42
+tests/encryptRCloneNode.test.ts
+  s_b2d4e553cf6160::t_9813528b132e44 22-23,25,31
+  s_b2d4e553cf6160::t_a02f22490322d7 1-21,24,26-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "72f9e96236a00bcebd6bb064f7919fe7e5441586",
+  "prompts": {},
+  "sessions": {
+    "s_b2d4e553cf6160": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_da22e41a8ffeNgZgNqwO8BM1VL",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "pef <pef@local>"
+    }
+  }
+}
