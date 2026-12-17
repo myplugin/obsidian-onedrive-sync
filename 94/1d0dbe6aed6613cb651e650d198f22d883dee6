@@ -1,0 +1,33 @@
+scripts/verify-build.mjs
+  s_52d11a19704271::t_0e142008885bac 104-112
+scripts/obsidian-scan.mjs
+  s_52d11a19704271::t_6ee93152908f0c 39-40,42,48,88-139,167-193,220,253,279,320-370,374
+  s_52d11a19704271::t_75005904a0b79c 41
+  s_52d11a19704271::t_8a51cce09191b1 43-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "941d0dbe6aed6613cb651e650d198f22d883dee6",
+  "prompts": {},
+  "humans": {
+    "h_77bd96c5a60e28": {
+      "author": "pef <pef@local>"
+    }
+  },
+  "sessions": {
+    "s_52d11a19704271": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7c37de53ffeWc6oXB3AUn7ufD",
+        "model": "deepseek-v4.1-flash-1214"
+      },
+      "human_author": "pef <pef@local>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4.1-flash-1214":{"additions":1012,"deletions":69}},
+        "stats_total_additions": 1012,
+        "stats_total_deletions": 69
+      }
+    }
+  }
+}
