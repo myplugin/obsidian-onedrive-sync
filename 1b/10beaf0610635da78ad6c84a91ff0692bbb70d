@@ -1,0 +1,31 @@
+package.json
+  s_ec6d3462a0bfc4::t_2f7146c61b880c 97-101
+package-lock.json
+  s_ec6d3462a0bfc4::t_7badb690fc19a1 7467-7469,7835-7837
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "1b10beaf0610635da78ad6c84a91ff0692bbb70d",
+  "prompts": {},
+  "humans": {
+    "h_77bd96c5a60e28": {
+      "author": "pef <pef@local>"
+    }
+  },
+  "sessions": {
+    "s_ec6d3462a0bfc4": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7e07aaa4ffesJsAjPaBfyV2Ds",
+        "model": "deepseek-v4.1-flash-1214"
+      },
+      "human_author": "pef <pef@local>",
+      "custom_attributes": {
+        "stats_models": {"deepseek-v4.1-flash-1214":{"additions":5,"deletions":1}},
+        "stats_total_additions": 5,
+        "stats_total_deletions": 1
+      }
+    }
+  }
+}
