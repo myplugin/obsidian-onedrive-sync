@@ -101,4 +101,13 @@ if (failures > 0) {
   );
   process.exit(1);
 }
+// 3. Community directory code-obfuscation checks: no runtime <script>
+//    injection, eval(), or new Function() in the shipped bundle.
+assert(
+  !/createElement\s*\(\s*["'`]script["'`]\s*\)/.test(mainJs),
+  "no runtime createElement('script') in main.js"
+);
+assert(!/\beval\s*\(/.test(mainJs), "no eval() in main.js");
+assert(!/\bnew\s+Function\s*\(/.test(mainJs), "no new Function() in main.js");
+
 console.log("[verify-build] all build-artifact assertions passed.");
