@@ -81,6 +81,15 @@ export class FakeFsEncrypt extends FakeFs {
   readonly method: CipherMethodType;
   cipherRClone?: rclone.CipherRclone;
   cacheMapOrigToEnc: Record<string, string>;
+  /**
+   * Lowercase index over cacheMapOrigToEnc. OneDrive is case-insensitive:
+   * a key that differs from a walked remote key only by letter case names
+   * the SAME item. sync.ts folds such variants into one plan entry keyed by
+   * the LOCAL spelling (mergeCaseInsensitivePaths), so remote calls may
+   * arrive with a key the walk never saw verbatim. Without this fallback
+   * they throw `no encrypted key ... before!` (stat/readFile/rm).
+   */
+  private cacheMapOrigToEncLower: Map<string, string>;
   hasCacheMap: boolean;
   kind: string;
 
@@ -90,6 +99,7 @@ export class FakeFsEncrypt extends FakeFs {
     this.password = password ?? "";
     this.method = method;
     this.cacheMapOrigToEnc = {};
+    this.cacheMapOrigToEncLower = new Map();
     this.hasCacheMap = false;
 
     this.kind = `encrypt(${this.innerFs.kind},${
@@ -114,6 +124,23 @@ export class FakeFsEncrypt extends FakeFs {
       return true;
     }
     throw Error(`no idea about isFolderAware for method=${this.method}`);
+  }
+
+  /** Remember a plain-key → remote-key mapping in both the exact and the
+   *  case-insensitive indexes (OneDrive paths are case-insensitive). */
+  private _rememberKeyEnc(key: string, keyEnc: string) {
+    this.cacheMapOrigToEnc[key] = keyEnc;
+    this.cacheMapOrigToEncLower.set(key.toLowerCase(), keyEnc);
+  }
+
+  /** Resolve the remote key for a plain key: exact match first, then a
+   *  case-insensitive match (a case-only path variant names the same item). */
+  private _keyEncOf(key: string): string | undefined {
+    const exact = this.cacheMapOrigToEnc[key];
+    if (exact !== undefined) {
+      return exact;
+    }
+    return this.cacheMapOrigToEncLower.get(key.toLowerCase());
   }
 
   async isPasswordOk(): Promise<PasswordCheckType> {
@@ -192,7 +219,7 @@ export class FakeFsEncrypt extends FakeFs {
       for (const innerEntity of innerWalkResult) {
         res.push(copyEntityAndCopyKeyEncSizeEnc(innerEntity));
         const innerKey = innerEntity.key as string;
-        this.cacheMapOrigToEnc[innerKey] = innerKey;
+        this._rememberKeyEnc(innerKey, innerKey);
       }
       this.hasCacheMap = true;
       return res;
@@ -217,7 +244,7 @@ export class FakeFsEncrypt extends FakeFs {
           synthesizedFolder: innerEntity.synthesizedFolder,
         });
 
-        this.cacheMapOrigToEnc[key] = innerEntity.keyRaw;
+        this._rememberKeyEnc(key, innerEntity.keyRaw);
       }
       this.hasCacheMap = true;
       return res;
@@ -228,7 +255,7 @@ export class FakeFsEncrypt extends FakeFs {
     if (!this.hasCacheMap) {
       throw new Error("You have to build the cacheMap firstly for stat");
     }
-    const keyEnc = this.cacheMapOrigToEnc[key];
+    const keyEnc = this._keyEncOf(key);
     if (keyEnc === undefined) {
       throw new Error(`no encrypted key ${key} before!`);
     }
@@ -261,14 +288,14 @@ export class FakeFsEncrypt extends FakeFs {
       throw new Error(`should not call mkdir on ${key}`);
     }
 
-    let keyEnc = this.cacheMapOrigToEnc[key];
+    let keyEnc = this._keyEncOf(key);
     if (keyEnc === undefined) {
       if (this.isPasswordEmpty()) {
         keyEnc = key;
       } else {
         keyEnc = await this._encryptName(key);
       }
-      this.cacheMapOrigToEnc[key] = keyEnc;
+      this._rememberKeyEnc(key, keyEnc);
     }
 
     if (this.isPasswordEmpty() || this.isFolderAware()) {
@@ -311,14 +338,14 @@ export class FakeFsEncrypt extends FakeFs {
     if (!this.hasCacheMap) {
       throw new Error("You have to build the cacheMap firstly for readFile");
     }
-    let keyEnc = this.cacheMapOrigToEnc[key];
+    let keyEnc = this._keyEncOf(key);
     if (keyEnc === undefined) {
       if (this.isPasswordEmpty()) {
         keyEnc = key;
       } else {
         keyEnc = await this._encryptName(key);
       }
-      this.cacheMapOrigToEnc[key] = keyEnc;
+      this._rememberKeyEnc(key, keyEnc);
     }
 
     if (this.isPasswordEmpty()) {
@@ -358,7 +385,7 @@ export class FakeFsEncrypt extends FakeFs {
     if (!this.hasCacheMap) {
       throw new Error("You have to build the cacheMap firstly for readFile");
     }
-    const keyEnc = this.cacheMapOrigToEnc[key];
+    const keyEnc = this._keyEncOf(key);
     if (keyEnc === undefined) {
       throw new Error(`no encrypted key ${key} before! cannot readFile`);
     }
@@ -386,7 +413,7 @@ export class FakeFsEncrypt extends FakeFs {
         "You have to build the cacheMap firstly for readFileWithStat"
       );
     }
-    const keyEnc = this.cacheMapOrigToEnc[key];
+    const keyEnc = this._keyEncOf(key);
     if (keyEnc === undefined) {
       throw new Error(
         `no encrypted key ${key} before! cannot readFileWithStat`
@@ -430,15 +457,18 @@ export class FakeFsEncrypt extends FakeFs {
     if (!this.hasCacheMap) {
       throw new Error("You have to build the cacheMap firstly for readFile");
     }
-    let key1Enc = this.cacheMapOrigToEnc[key1];
+    let key1Enc = this._keyEncOf(key1);
     if (key1Enc === undefined) {
       if (this.isPasswordEmpty()) {
         key1Enc = key1;
       } else {
         key1Enc = await this._encryptName(key1);
       }
-      this.cacheMapOrigToEnc[key1] = key1Enc;
+      this._rememberKeyEnc(key1, key1Enc);
     }
+    // Target key: EXACT lookup only. The case-insensitive fallback would map a
+    // case-only rename target back onto the source key and turn the rename
+    // into a no-op.
     let key2Enc = this.cacheMapOrigToEnc[key2];
     if (key2Enc === undefined) {
       if (this.isPasswordEmpty()) {
@@ -446,7 +476,7 @@ export class FakeFsEncrypt extends FakeFs {
       } else {
         key2Enc = await this._encryptName(key2);
       }
-      this.cacheMapOrigToEnc[key2] = key2Enc;
+      this._rememberKeyEnc(key2, key2Enc);
     }
     return await this.innerFs.rename(key1Enc, key2Enc, opts);
   }
@@ -457,15 +487,16 @@ export class FakeFsEncrypt extends FakeFs {
     }
     const encOps: BatchRenameOp[] = [];
     for (const op of ops) {
-      let key1Enc = this.cacheMapOrigToEnc[op.key1];
+      let key1Enc = this._keyEncOf(op.key1);
       if (key1Enc === undefined) {
         if (this.isPasswordEmpty()) {
           key1Enc = op.key1;
         } else {
           key1Enc = await this._encryptName(op.key1);
         }
-        this.cacheMapOrigToEnc[op.key1] = key1Enc;
+        this._rememberKeyEnc(op.key1, key1Enc);
       }
+      // Exact lookup only for the target — see rename().
       let key2Enc = this.cacheMapOrigToEnc[op.key2];
       if (key2Enc === undefined) {
         if (this.isPasswordEmpty()) {
@@ -473,7 +504,7 @@ export class FakeFsEncrypt extends FakeFs {
         } else {
           key2Enc = await this._encryptName(op.key2);
         }
-        this.cacheMapOrigToEnc[op.key2] = key2Enc;
+        this._rememberKeyEnc(op.key2, key2Enc);
       }
       encOps.push({
         key1: key1Enc,
@@ -489,7 +520,7 @@ export class FakeFsEncrypt extends FakeFs {
     if (!this.hasCacheMap) {
       throw new Error("You have to build the cacheMap firstly for rm");
     }
-    const keyEnc = this.cacheMapOrigToEnc[key];
+    const keyEnc = this._keyEncOf(key);
     if (keyEnc === undefined) {
       throw new Error(`no encrypted key ${key} before! cannot rm`);
     }
@@ -526,7 +557,7 @@ export class FakeFsEncrypt extends FakeFs {
     }
 
     if (local.keyEnc === undefined || local.keyEnc === "") {
-      let keyEnc = this.cacheMapOrigToEnc[input.key];
+      let keyEnc = this._keyEncOf(input.key);
       if (keyEnc !== undefined && keyEnc !== "" && keyEnc !== local.key) {
         // we can reuse remote encrypted key if any
         local.keyEnc = keyEnc;
@@ -535,7 +566,7 @@ export class FakeFsEncrypt extends FakeFs {
         keyEnc = await this._encryptName(input.key);
         local.keyEnc = keyEnc;
         // remember to add back to cache!
-        this.cacheMapOrigToEnc[input.key] = keyEnc;
+        this._rememberKeyEnc(input.key, keyEnc);
       }
     }
     return local;

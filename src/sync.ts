@@ -383,6 +383,134 @@ export const getSkipItemsByList = (
 
 export type SyncPlanType = Record<string, MixedEntity>;
 
+/**
+ * Fold mapping keys that differ only by letter case into ONE entry.
+ *
+ * OneDrive is case-insensitive: `_attachments/Obsidian-Plugins/a.md` and
+ * `_attachments/obsidian-plugins/a.md` name the SAME remote item. A local
+ * filesystem that preserves case (Windows/macOS) reports the new spelling
+ * after a case-only rename, while the previous sync recorded the old one —
+ * so ensembleMixedEnties produces TWO keys for one item:
+ *
+ *   old-case key: { remote, prevSync }   (from the walk + local DB)
+ *   new-case key: { local }              (from the local walk)
+ *
+ * matchMoves then pairs them by hash+size and emits
+ * `local_moved_then_rename_remote`, and doActualSync PATCHes the item into
+ * the folder it ALREADY lives in under the name it ALREADY has. OneDrive
+ * answers 409 `nameAlreadyExists` (the destination name is taken — by the
+ * item itself), the batch fails, and every later sync repeats it because
+ * the failed move left the old path's prevSync untouched. Symptom:
+ * `batch PATCH failed: 409 — Name already exists` for every file under a
+ * case-renamed directory, then "too many errors, stop the remaining tasks".
+ *
+ * Folding the pair into one entry keyed by the LOCAL spelling makes the
+ * plan see a single item: `equal` (no HTTP at all) or `modified` (upload
+ * to the same path, which resolves to the same item case-insensitively).
+ * The remote keeps its original spelling — accepted as an alias, matching
+ * OneDrive's own case-insensitive identity. The fold runs on every sync,
+ * so no state has to be migrated and the plan stays stable.
+ *
+ * Safety rules:
+ *  - the group must contain at least one remote entity. With no remote,
+ *    folding "local + prevSync only" would flip a re-upload into "remote was
+ *    deleted, delete local" — never do that;
+ *  - with several local spellings (a case-sensitive filesystem, or a tree a
+ *    broken sync duplicated), only ONE is synced — the one that is not a
+ *    remote spelling. The other entries are dropped from the PLAN (never
+ *    deleted from disk), so deleting such a duplicate later cannot delete
+ *    the shared remote item;
+ *  - duplicate remote / prevSync entities in a group are merged down to one
+ *    (OneDrive only ever has one item per case-insensitive name; extras are
+ *    stale artifacts of earlier partial syncs).
+ *
+ * Pure: mutates the passed map only. Returns the number of folded keys.
+ */
+export const mergeCaseInsensitivePaths = (
+  mappings: Record<string, MixedEntity>
+): number => {
+  const keysByLower = new Map<string, string[]>();
+  for (const key of Object.keys(mappings)) {
+    const lower = key.toLowerCase();
+    const sameCase = keysByLower.get(lower);
+    if (sameCase === undefined) {
+      keysByLower.set(lower, [key]);
+    } else {
+      sameCase.push(key);
+    }
+  }
+
+  let foldedCount = 0;
+  const ignoredLocalVariants: { repKey: string; others: string[] }[] = [];
+  for (const keys of keysByLower.values()) {
+    if (keys.length < 2) continue;
+
+    const localKeys = keys.filter((k) => mappings[k].local !== undefined);
+    const remoteKeys = keys.filter((k) => mappings[k].remote !== undefined);
+
+    // No remote entity in the group: DON'T fold. Folding "local + prevSync
+    // only" would turn a re-upload into branch "remote deleted" and delete
+    // the local file. Leaving the two entries alone degrades to
+    // history-cleanup + create/upload, which cannot lose data.
+    if (remoteKeys.length === 0) continue;
+
+    // Representative key:
+    //  - prefer a LOCAL spelling, so local stat/read/write in the dispatch
+    //    use the path that exists on this machine;
+    //  - among several local spellings, prefer one that is NOT a remote key:
+    //    the remote-case duplicate is the artifact (e.g. a tree a broken sync
+    //    restored), while the different spelling is the one the user chose;
+    //  - when only remote entities exist, keep the first remote spelling.
+    let repKey: string;
+    if (localKeys.length === 0) {
+      repKey = remoteKeys[0];
+    } else if (localKeys.length === 1) {
+      repKey = localKeys[0];
+    } else {
+      const remoteSet = new Set(remoteKeys);
+      repKey = localKeys.find((k) => !remoteSet.has(k)) ?? localKeys[0];
+      ignoredLocalVariants.push({
+        repKey,
+        others: localKeys.filter((k) => k !== repKey),
+      });
+    }
+
+    const rep = mappings[repKey];
+    for (const key of keys) {
+      if (key === repKey) continue;
+      const other = mappings[key];
+      // One item remotely (OneDrive is case-insensitive): keep one remote
+      // entity. Duplicates are stale artifacts of earlier partial syncs.
+      if (rep.remote === undefined && other.remote !== undefined) {
+        rep.remote = other.remote;
+      }
+      if (rep.prevSync === undefined && other.prevSync !== undefined) {
+        rep.prevSync = other.prevSync;
+      }
+      delete mappings[key];
+      foldedCount += 1;
+    }
+  }
+
+  if (ignoredLocalVariants.length > 0) {
+    // ONE debug line per sync, not one warning per path: in practice these
+    // duplicates are Obsidian's in-memory vault index still holding the OLD
+    // spelling of a case-only rename (the disk has a single directory). The
+    // plan keeps the user's current spelling and ignores the stale entries.
+    const ignoredCount = ignoredLocalVariants.reduce(
+      (n, x) => n + x.others.length,
+      0
+    );
+    const firstIgnored = ignoredLocalVariants[0].others[0];
+    console.debug(
+      `mergeCaseInsensitivePaths: ignored ${ignoredCount} stale case-variant local path(s) ` +
+        `(e.g. ${firstIgnored}); syncing the current spelling instead — OneDrive is case-insensitive`
+    );
+  }
+
+  return foldedCount;
+};
+
 const ensembleMixedEnties = async (
   localEntityList: Entity[],
   prevSyncEntityList: Entity[],
@@ -571,6 +699,18 @@ const ensembleMixedEnties = async (
 
   profiler?.insert("ensembleMixedEnties: finish parsing all skip items");
   profiler?.insertSize("sizeof finalMappings", finalMappings);
+
+  // OneDrive is case-insensitive, the local filesystem may not be. Fold
+  // case-only path variants (typical after a directory case rename) into one
+  // entry so move detection does not PATCH an item onto itself (409
+  // nameAlreadyExists). See mergeCaseInsensitivePaths for the full analysis.
+  const foldedCaseKeys = mergeCaseInsensitivePaths(finalMappings);
+  if (foldedCaseKeys > 0) {
+    console.debug(
+      `ensembleMixedEnties: folded ${foldedCaseKeys} case-only path(s) into the local spelling`
+    );
+  }
+  profiler?.insertSize("sizeof finalMappings after case fold", finalMappings);
 
   // console.debug("in the end of ensembleMixedEnties, finalMappings is:");
   // console.debug(finalMappings);

@@ -1030,4 +1030,35 @@ describe("fsEncrypt: FakeFsEncrypt", function () {
       await newEncryptFs(b, "", "rclone-base64").closeResources();
     });
   });
+
+  describe("case-insensitive key resolution (OneDrive semantics)", () => {
+    it("stat/readFile/rm resolve a key that differs only by letter case", async () => {
+      const b = createMockInnerFs();
+      b.seed("Dir/File.md", str2ab("hello"));
+      const fs = newEncryptFs(b, "", "openssl-base64");
+      await fs.walk(); // builds the orig→enc cache from the walked key
+
+      // Folded sync-plan keys use the LOCAL spelling; the walked remote key
+      // has different case. Every remote read/stat/rm must still resolve.
+      const st = await fs.stat("dir/file.md");
+      assert.equal(st.key, "Dir/File.md"); // remote spelling comes back
+      assert.equal(ab2str(await fs.readFile("dir/file.md")), "hello");
+
+      await fs.rm("dir/file.md");
+      assert.deepEqual(b.calls.rm, ["Dir/File.md"]);
+      assert.equal(b.store.has("Dir/File.md"), false);
+    });
+
+    it("rename() keeps the requested target spelling", async () => {
+      const b = createMockInnerFs();
+      b.seed("Dir/File.md", str2ab("hello"));
+      const fs = newEncryptFs(b, "", "openssl-base64");
+      await fs.walk();
+
+      // Source resolves case-insensitively; target must NOT be mapped back
+      // onto the source (that would silently turn a rename into a no-op).
+      await fs.rename("dir/file.md", "dir/FILE.md");
+      assert.deepEqual(b.calls.rename, [["Dir/File.md", "dir/FILE.md"]]);
+    });
+  });
 });
