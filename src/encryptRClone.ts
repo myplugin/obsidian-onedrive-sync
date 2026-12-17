@@ -31,8 +31,15 @@ export class CipherRclone {
 
     // console.debug("begin creating EncryptWorker");
     this.workers = [];
-    for (let i = 0; i < workerNum; ++i) {
-      this.workers.push(new EncryptWorker());
+    // A real Worker constructor is used by the plugin (esbuild inline-worker).
+    // Under plain Node (CLI/tests) the worker module's runtime value is null
+    // and `Worker` is undefined, so run the cipher in-process instead.
+    const canUseWorker =
+      typeof Worker !== "undefined" && typeof EncryptWorker === "function";
+    if (canUseWorker) {
+      for (let i = 0; i < workerNum; ++i) {
+        this.workers.push(new EncryptWorker());
+      }
     }
 
     // console.debug("finish creating EncryptWorker");
@@ -51,6 +58,11 @@ export class CipherRclone {
     // console.debug("begin prepareByCallingWorker");
     await this.cipher.key(this.password, "");
     // console.debug("finish getting key");
+    if (this.workers.length === 0) {
+      // No Worker environment: the main-thread cipher is ready after key().
+      this.init = true;
+      return;
+    }
 
     const res: Promise<void>[] = [];
     for (let i = 0; i < this.workers.length; ++i) {
@@ -96,6 +108,9 @@ export class CipherRclone {
   async encryptNameByCallingWorker(inputName: string): Promise<string> {
     // console.debug("main: start encryptNameByCallingWorker");
     await this.prepareByCallingWorker();
+    if (this.workers.length === 0) {
+      return await this.cipher.encryptFileName(inputName);
+    }
     // console.debug(
     //   "main: really start generate promise in encryptNameByCallingWorker"
     // );
@@ -136,6 +151,9 @@ export class CipherRclone {
 
   async decryptNameByCallingWorker(inputName: string): Promise<string> {
     await this.prepareByCallingWorker();
+    if (this.workers.length === 0) {
+      return await this.cipher.decryptFileName(inputName);
+    }
     ++this.workerIdx;
     const whichWorker = this.workerIdx % this.workers.length;
     return await new Promise((resolve, reject) => {
@@ -180,6 +198,13 @@ export class CipherRclone {
     input: ArrayBuffer
   ): Promise<ArrayBuffer> {
     await this.prepareByCallingWorker();
+    if (this.workers.length === 0) {
+      const out = await this.cipher.encryptData(
+        new Uint8Array(input),
+        undefined
+      );
+      return out.buffer as ArrayBuffer;
+    }
     ++this.workerIdx;
     const whichWorker = this.workerIdx % this.workers.length;
     return await new Promise((resolve, reject) => {
@@ -226,6 +251,10 @@ export class CipherRclone {
     input: ArrayBuffer
   ): Promise<ArrayBuffer> {
     await this.prepareByCallingWorker();
+    if (this.workers.length === 0) {
+      const out = await this.cipher.decryptData(new Uint8Array(input));
+      return out.buffer as ArrayBuffer;
+    }
     ++this.workerIdx;
     const whichWorker = this.workerIdx % this.workers.length;
     return await new Promise((resolve, reject) => {
