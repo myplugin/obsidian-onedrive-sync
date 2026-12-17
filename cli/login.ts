@@ -13,13 +13,15 @@
 // OnedriveConfig in place (the saveFunc is passed undefined — saving is the
 // caller's job, done here via cli/config.ts saveConfig).
 
+import "./polyfills";
+
 import {
   acquireByDeviceCode,
   type DeviceCodeHttpPost,
 } from "../src/deviceCode";
 import { setConfigBySuccessfullAuthInplace } from "../src/fsOnedrive";
-import type { RemotelySavePluginSettings } from "../src/baseTypes";
 import { loadConfig, saveConfig } from "./config";
+import { writeErr, writeOut } from "./output";
 
 export interface LoginOpts {
   clientID: string;
@@ -40,9 +42,14 @@ export async function doLogin(
   // object is saved back.
   const config = await loadConfig(configPath);
 
-  const res = await acquireByDeviceCode(opts.clientID, opts.authority, httpPost, {
-    deviceCodeCallback: (msg) => console.log(msg),
-  });
+  const res = await acquireByDeviceCode(
+    opts.clientID,
+    opts.authority,
+    httpPost,
+    {
+      deviceCodeCallback: (msg) => writeOut(msg),
+    }
+  );
 
   if ("error" in res) {
     // AccessCodeResponseFailedType — same shape a real AAD error response
@@ -88,7 +95,7 @@ export async function loginCommand(
   };
 
   const httpPost: DeviceCodeHttpPost = async (url, body) => {
-    const r = await fetch(url, {
+    const r = await window.fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams(body).toString(),
@@ -98,8 +105,8 @@ export async function loginCommand(
 
   const res = await doLogin(httpPost, configPath, fullOpts);
   if (!res.ok) {
-    console.error(res.error);
+    writeErr(res.error ?? "login failed");
     process.exit(1);
   }
-  console.log("login ok");
+  writeOut("login ok");
 }

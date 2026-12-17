@@ -17,14 +17,13 @@
 //
 // `--watch` / `--dry-run` remain unimplemented.
 
-import { promises as fs } from "node:fs";
-import path from "node:path";
-
 import {
   CONFLICT_LOG_FILENAME,
   type ConflictLogEntry,
 } from "../src/conflictLog";
 import { getFileRenameForDup } from "../src/mergeUtils";
+import { fsPromises as fs, path } from "./nodeModules";
+import { writeOut } from "./output";
 
 const CONFLICT_START = "`<<<<<<<`";
 const CONFLICT_BASE = "`=======`";
@@ -296,7 +295,7 @@ async function resolveMerged(
     );
   }
   await fs.writeFile(abs, applied, "utf8");
-  console.log(`resolved ${key} keeping ${side}`);
+  writeOut(`resolved ${key} keeping ${side}`);
 }
 
 async function resolveDuplicated(
@@ -312,10 +311,10 @@ async function resolveDuplicated(
     const localContent = await fs.readFile(dupAbs);
     await fs.writeFile(originalAbs, localContent);
     await fs.rm(dupAbs, { force: true });
-    console.log(`resolved ${key} keeping local (copied ${dupPath})`);
+    writeOut(`resolved ${key} keeping local (copied ${dupPath})`);
   } else {
     await fs.rm(dupAbs, { force: true });
-    console.log(`resolved ${key} keeping remote (removed ${dupPath})`);
+    writeOut(`resolved ${key} keeping remote (removed ${dupPath})`);
   }
 }
 
@@ -337,7 +336,8 @@ export async function resolveCommand(
   const items = await collectUnresolvedConflicts(vaultPath);
 
   if (opts.keepLocal !== undefined || opts.keepRemote !== undefined) {
-    const key = opts.keepLocal ?? (opts.keepRemote as string);
+    const key = opts.keepLocal ?? opts.keepRemote;
+    if (key === undefined) return;
     const side = opts.keepLocal !== undefined ? "local" : "remote";
     const item = items.find((x) => x.key === key);
     if (item === undefined) {
@@ -352,15 +352,15 @@ export async function resolveCommand(
   }
 
   if (items.length === 0) {
-    console.log("no unresolved conflicts");
+    writeOut("no unresolved conflicts");
     return;
   }
-  console.log(`unresolved conflicts (${items.length}):`);
+  writeOut(`unresolved conflicts (${items.length}):`);
   for (const item of items) {
     if (item.kind === "merged") {
-      console.log(`  merged      ${item.key} (${item.blockCount} block(s))`);
+      writeOut(`  merged      ${item.key} (${item.blockCount} block(s))`);
     } else {
-      console.log(`  duplicated  ${item.key} (dup: ${item.dupPath})`);
+      writeOut(`  duplicated  ${item.key} (dup: ${item.dupPath})`);
     }
   }
 }

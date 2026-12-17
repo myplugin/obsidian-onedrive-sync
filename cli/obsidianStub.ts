@@ -23,7 +23,11 @@
 //     graphRequest passes `throw:false`; non-2xx must RETURN (not throw) so the
 //     call sites' 404/412/429 status branches are preserved.
 
+import { globalObject } from "./globalObject";
+
 export const Platform = {
+  isDesktop: true,
+  isMobile: false,
   isDesktopApp: true,
   isMobileApp: false,
   isAndroidApp: false,
@@ -51,7 +55,7 @@ export interface StubRequestUrlResponse {
   /** Parsed JSON when the body is JSON, else undefined.
    *  graphRequest's json() does `res.json ?? (res.text ? JSON.parse : null)`,
    *  so undefined here falls through to its text fallback. */
-  json: unknown | undefined;
+  json: unknown;
   arrayBuffer: ArrayBuffer;
 }
 
@@ -64,7 +68,7 @@ export interface StubRequestUrlResponse {
 export async function request(opts: StubRequestOpts): Promise<string> {
   const headers = buildHeaders(opts);
   const body = opts.body;
-  const res = await globalThis.fetch(opts.url, {
+  const res = await globalObject.fetch(opts.url, {
     method: opts.method ?? "GET",
     headers,
     body: body as BodyInit | undefined,
@@ -86,7 +90,7 @@ export async function requestUrl(
 ): Promise<StubRequestUrlResponse> {
   const headers = buildHeaders(opts);
   const body = opts.body;
-  const res = await globalThis.fetch(opts.url, {
+  const res = await globalObject.fetch(opts.url, {
     method: opts.method ?? "GET",
     headers,
     body: body as BodyInit | undefined,
@@ -111,7 +115,7 @@ export async function requestUrl(
   // graphRequest's json() falls back to `JSON.parse(res.text)` when json is
   // undefined, so leaving undefined is always safe; providing it parsed when
   // the body IS json avoids a redundant re-parse.
-  let json: unknown | undefined;
+  let json: unknown = undefined;
   const ct = (lowerHeaders["content-type"] ?? "").toLowerCase();
   if (ct.includes("application/json") || ct.includes("+json")) {
     try {

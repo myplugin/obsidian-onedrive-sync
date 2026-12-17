@@ -18,18 +18,15 @@
 //   - If the CLI ever needs to import/export a plugin data.json, that path
 //     will call configPersist.ts explicitly; the local CLI file stays plain.
 
-import { promises as fs } from "node:fs";
-import { homedir } from "node:os";
-import path from "node:path";
-
 import type { RemotelySavePluginSettings } from "../src/baseTypes";
 import { DEFAULT_ONEDRIVE_CONFIG } from "../src/fsOnedrive";
+import { fsPromises as fs, os, path } from "./nodeModules";
 
 // XDG-ish: ~/.config/ods/config.json. (Not $XDG_CONFIG_HOME — the CLI is a
 // single-user tool and a fixed path is easier to document; matches the
 // contract's pinned `os.homedir()` join.)
 export const DEFAULT_CONFIG_PATH = path.join(
-  homedir(),
+  os.homedir(),
   ".config",
   "ods",
   "config.json",

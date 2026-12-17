@@ -24,7 +24,7 @@ let failures = 0;
 // == 1. ESLint (TS/JS) ==
 // All rules ON from eslint.config.mjs (obsidianmd.configs.recommended).
 // --max-warnings 0 makes any warning fatal (matches scanner's view).
-const eslintCmd = `npx eslint "src/**/*.ts" --max-warnings 0`;
+const eslintCmd = `npx eslint "src/**/*.ts" "cli/**/*.ts" --max-warnings 0`;
 console.log("== ESLint (TS/JS rules) ==");
 try {
   execSync(eslintCmd, { stdio: "inherit" });

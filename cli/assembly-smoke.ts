@@ -23,13 +23,11 @@
 // any src module that might call unixTimeToStr at module load or runtime.
 import "./polyfills";
 
-import { promises as fs } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-
 import { unixTimeToStr } from "../src/misc";
 import { NodeFs } from "./fsLocalNode";
 import { NodeDb } from "./dbNode";
+import { fsPromises as fs, os, path } from "./nodeModules";
+import { formatUnknownError, writeErr, writeOut } from "./output";
 import {
   FakeFsOnedrive,
   DEFAULT_ONEDRIVE_CONFIG,
@@ -54,7 +52,7 @@ async function main(): Promise<void> {
   let tmp: string | undefined;
   try {
     // --- construct the full adapter wiring (no network — _init is lazy) ---
-    tmp = await fs.mkdtemp(path.join(tmpdir(), "ods-asm-"));
+    tmp = await fs.mkdtemp(path.join(os.tmpdir(), "ods-asm-"));
 
     const local = new NodeFs(tmp);
     assert(local !== undefined, "new NodeFs(tmp) returned undefined");
@@ -85,7 +83,7 @@ async function main(): Promise<void> {
       `typeof syncer: ${typeof syncer} (expected "function")`,
     );
 
-    console.log("ASSEMBLY OK");
+    writeOut("ASSEMBLY OK");
   } finally {
     if (tmp !== undefined) {
       await fs.rm(tmp, { recursive: true, force: true });
@@ -95,12 +93,12 @@ async function main(): Promise<void> {
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) {
-    console.error(`ASSEMBLY FAIL: ${msg}`);
+    writeErr(`ASSEMBLY FAIL: ${msg}`);
     process.exit(1);
   }
 }
 
 main().catch((err) => {
-  console.error("ASSEMBLY ERROR", err);
+  writeErr(`ASSEMBLY ERROR ${formatUnknownError(err)}`);
   process.exit(1);
 });

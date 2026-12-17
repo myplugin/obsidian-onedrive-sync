@@ -10,9 +10,7 @@
 // two processes cannot both win. A lock whose PID is no longer alive is
 // treated as stale and replaced.
 
-import crypto from "node:crypto";
-import { promises as fs } from "node:fs";
-import path from "node:path";
+import { type ErrnoException, crypto, fsPromises as fs, path } from "./nodeModules";
 
 export interface RunLock {
   /** Absolute path of the lock file. Exposed for tests/diagnostics. */
@@ -41,7 +39,7 @@ function isProcessAlive(pid: number): boolean {
     return true;
   } catch (e) {
     // EPERM means the process exists but belongs to another user.
-    return (e as NodeJS.ErrnoException).code === "EPERM";
+    return (e as ErrnoException).code === "EPERM";
   }
 }
 
@@ -104,7 +102,7 @@ export async function acquireRunLock(
         },
       };
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "EEXIST") {
+      if ((e as ErrnoException).code !== "EEXIST") {
         throw e;
       }
       const existing = await readLock(lockPath);

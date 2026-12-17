@@ -19,11 +19,12 @@ import "./polyfills";
 
 import { DEFAULT_CONFIG_PATH, loadConfig } from "./config";
 import { loginCommand } from "./login";
+import { writeErr, writeOut } from "./output";
 import { resolveCommand } from "./resolve";
 import { syncCommand } from "./sync";
 
 function printUsage(): void {
-  console.log(`Usage:
+  writeOut(`Usage:
   ods login [--vault-name <name>]
   ods sync --vault <path> --once [--force] [--dry-run]
   ods resolve --vault <path> [--list | --keep-local <path> | --keep-remote <path>]
@@ -82,12 +83,12 @@ async function main(): Promise<void> {
       const { flags } = parseFlags(argv.slice(1));
       // --watch is out of scope: run `sync --once` from a scheduler instead.
       if (flags.has("watch")) {
-        console.log("unsupported: --watch not implemented yet");
+        writeOut("unsupported: --watch not implemented yet");
         process.exit(1);
       }
       const vaultPath = flags.get("vault");
       if (typeof vaultPath !== "string" || vaultPath === "") {
-        console.error("sync requires --vault <path>");
+        writeErr("sync requires --vault <path>");
         printUsage();
         process.exit(1);
       }
@@ -103,7 +104,7 @@ async function main(): Promise<void> {
       const { flags } = parseFlags(argv.slice(1));
       const vaultPath = flags.get("vault");
       if (typeof vaultPath !== "string" || vaultPath === "") {
-        console.error("resolve requires --vault <path>");
+        writeErr("resolve requires --vault <path>");
         printUsage();
         process.exit(1);
       }
@@ -113,7 +114,7 @@ async function main(): Promise<void> {
         (flags.has("keep-local") && typeof keepLocal !== "string") ||
         (flags.has("keep-remote") && typeof keepRemote !== "string")
       ) {
-        console.error("--keep-local / --keep-remote require a path");
+        writeErr("--keep-local / --keep-remote require a path");
         printUsage();
         process.exit(1);
       }
@@ -135,7 +136,7 @@ async function main(): Promise<void> {
         expiryMs > 0
           ? `${new Date(expiryMs).toISOString()} (${expiryMs > Date.now() ? "valid" : "expired"})`
           : "(never)";
-      console.log(`onedrive:
+      writeOut(`onedrive:
   username:        ${username}
   accessToken:     ${od.accessToken ? "(present)" : "(none)"}
   refreshToken:   ${hasRefresh ? "present" : "absent"}
@@ -145,7 +146,7 @@ async function main(): Promise<void> {
     }
 
     default:
-      console.error(`unknown command: ${cmd}`);
+      writeErr(`unknown command: ${cmd}`);
       printUsage();
       process.exit(1);
   }
@@ -153,9 +154,9 @@ async function main(): Promise<void> {
 
 main().catch((err) => {
   const message = err instanceof Error ? err.message : String(err);
-  console.error(message);
+  writeErr(message);
   if (process.env.ODS_DEBUG === "1" && err instanceof Error && err.stack) {
-    console.error(err.stack);
+    writeErr(err.stack);
   }
   process.exit(1);
 });

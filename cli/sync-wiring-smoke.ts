@@ -14,12 +14,10 @@
 // MUST be first — sets window.moment before any src module load.
 import "./polyfills";
 
-import { promises as fs } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-
 import { NodeFs } from "./fsLocalNode";
 import { NodeDb } from "./dbNode";
+import { fsPromises as fs, os, path } from "./nodeModules";
+import { formatUnknownError, writeErr, writeOut } from "./output";
 import {
   FakeFsOnedrive,
   DEFAULT_ONEDRIVE_CONFIG,
@@ -27,15 +25,15 @@ import {
 import { FakeFsEncrypt } from "../src/fsEncrypt";
 import { syncer } from "../src/sync";
 import { loadConfig } from "./config";
-import { deriveVaultRandomID } from "./sync";
+import { configDirForVault, deriveVaultRandomID } from "./sync";
 import type { RemotelySavePluginSettings } from "../src/baseTypes";
 
 async function main(): Promise<void> {
   let tmpVault: string | undefined;
   let tmpDb: string | undefined;
   try {
-    tmpVault = await fs.mkdtemp(path.join(tmpdir(), "ods-syncwire-vault-"));
-    tmpDb = await fs.mkdtemp(path.join(tmpdir(), "ods-syncwire-db-"));
+    tmpVault = await fs.mkdtemp(path.join(os.tmpdir(), "ods-syncwire-vault-"));
+    tmpDb = await fs.mkdtemp(path.join(os.tmpdir(), "ods-syncwire-db-"));
 
     // Create a dummy file so the local walk has at least one entity (the
     // real sync would walk this; here we only assert wiring, but the file
@@ -71,7 +69,7 @@ async function main(): Promise<void> {
     const vaultRandomID = deriveVaultRandomID(tmpVault);
     const profileID = `${settings.serviceType}-default-1`;
     const vaultName = "smoke";
-    const configDir = path.join(tmpVault, ".obsidian");
+    const configDir = configDirForVault(tmpVault);
     const selfPluginId = "onedrive-vault-sync";
     const pluginVersion = "0.6.33-cli";
 
@@ -119,11 +117,11 @@ async function main(): Promise<void> {
       (_isSyncing: boolean): void => {},
       async (_s: "manual", step: number): Promise<void> => {
         void _s;
-        console.log(`[sync] step ${step}`);
+        writeOut(`[sync] step ${step}`);
       },
       async (_s: "manual", error: Error): Promise<void> => {
         void _s;
-        console.error(`[sync error] ${error.message}`);
+        writeErr(`[sync error] ${error.message}`);
       },
       undefined, // ribboonFunc
       undefined, // statusBarFunc
@@ -136,7 +134,7 @@ async function main(): Promise<void> {
       ): Promise<void> => {
         void _s;
         if (counter % 50 === 0 || counter === total) {
-          console.log(`  ${counter}/${total} ${key}`);
+          writeOut(`  ${counter}/${total} ${key}`);
         }
       },
       (_filePath: string): boolean => false, // isFileDirtyOpen
@@ -180,7 +178,7 @@ async function main(): Promise<void> {
     assert(fsRemote !== undefined, "FakeFsOnedrive is undefined");
     assert(fsEncrypt !== undefined, "FakeFsEncrypt is undefined");
 
-    console.log("SYNC-WIRING OK");
+    writeOut("SYNC-WIRING OK");
   } finally {
     if (tmpVault !== undefined) {
       await fs.rm(tmpVault, { recursive: true, force: true });
@@ -193,12 +191,12 @@ async function main(): Promise<void> {
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) {
-    console.error(`SYNC-WIRING FAIL: ${msg}`);
+    writeErr(`SYNC-WIRING FAIL: ${msg}`);
     process.exit(1);
   }
 }
 
 main().catch((err) => {
-  console.error("SYNC-WIRING ERROR", err);
+  writeErr(`SYNC-WIRING ERROR ${formatUnknownError(err)}`);
   process.exit(1);
 });

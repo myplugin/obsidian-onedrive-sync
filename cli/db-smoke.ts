@@ -13,13 +13,12 @@
 //
 // Exit 0 on `DB OK`, exit 1 on any assertion failure.
 
-import { promises as fs } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { NodeDb } from "./dbNode";
+import { fsPromises as fs, os, path } from "./nodeModules";
+import { formatUnknownError, writeErr, writeOut } from "./output";
 
 async function main(): Promise<void> {
-  const tmp = await fs.mkdtemp(path.join(tmpdir(), "nodedb-smoke-"));
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "nodedb-smoke-"));
   try {
     // --- write + read (single instance) ---
     const db = new NodeDb(tmp);
@@ -71,7 +70,7 @@ async function main(): Promise<void> {
       `reload getItem("k1"): ${JSON.stringify(v1Reload)} (expected null — was removed before flush)`,
     );
 
-    console.log("DB OK");
+    writeOut("DB OK");
   } finally {
     await fs.rm(tmp, { recursive: true, force: true });
   }
@@ -92,12 +91,12 @@ function deepEqual(a: unknown, b: unknown): boolean {
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) {
-    console.error(`DB FAIL: ${msg}`);
+    writeErr(`DB FAIL: ${msg}`);
     process.exit(1);
   }
 }
 
 main().catch((err) => {
-  console.error("DB ERROR", err);
+  writeErr(`DB ERROR ${formatUnknownError(err)}`);
   process.exit(1);
 });

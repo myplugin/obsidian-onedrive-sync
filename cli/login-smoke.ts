@@ -19,12 +19,10 @@
 // baseTypes/logger may touch window.moment at runtime.)
 import "./polyfills";
 
-import { promises as fs } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-
 import { doLogin } from "./login";
 import { loadConfig } from "./config";
+import { fsPromises as fs, os, path } from "./nodeModules";
+import { formatUnknownError, writeErr, writeOut } from "./output";
 import type { DeviceCodeHttpPost } from "../src/deviceCode";
 
 // A canonical device-code response (mirrors tests/deviceCode.test.ts).
@@ -61,7 +59,7 @@ const mockHttp: DeviceCodeHttpPost = async (url) => {
 };
 
 async function main(): Promise<void> {
-  const tmp = await fs.mkdtemp(path.join(tmpdir(), "ods-login-"));
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "ods-login-"));
   const cfg = path.join(tmp, "config.json");
   try {
     const before = await loadConfig(cfg);
@@ -138,13 +136,15 @@ async function main(): Promise<void> {
     // `access_token` of the AAD response — setConfigBySuccessfullAuthInplace
     // maps response.access_token → config.accessToken.
     const raw = await fs.readFile(cfg, "utf8");
-    const doc = JSON.parse(raw);
+    const doc = JSON.parse(raw) as {
+      onedrive?: { accessToken?: string };
+    };
     assert(
-      doc.onedrive.accessToken === "AT-123",
+      doc.onedrive?.accessToken === "AT-123",
       `saved JSON onedrive.accessToken: expected "AT-123", got "${doc.onedrive?.accessToken}"`,
     );
 
-    console.log("LOGIN OK");
+    writeOut("LOGIN OK");
   } finally {
     await fs.rm(tmp, { recursive: true, force: true });
   }
@@ -152,12 +152,12 @@ async function main(): Promise<void> {
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) {
-    console.error(`LOGIN FAIL: ${msg}`);
+    writeErr(`LOGIN FAIL: ${msg}`);
     process.exit(1);
   }
 }
 
 main().catch((err) => {
-  console.error("LOGIN ERROR", err);
+  writeErr(`LOGIN ERROR ${formatUnknownError(err)}`);
   process.exit(1);
 });

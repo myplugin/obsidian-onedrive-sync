@@ -17,9 +17,9 @@
 // small and there is no native dependency (no better-sqlite3 / lmdb). The
 // debounced persist avoids write-amplification on rapid setItem bursts.
 
-import { promises as fs } from "node:fs";
-import path from "node:path";
 import type { InternalDBs, LocalForage } from "../src/localdb";
+import { fsPromises as fs, path } from "./nodeModules";
+import "./polyfills";
 import {
   DEFAULT_SYNC_PLANS_HISTORY,
   DEFAULT_TBL_FILE_CONTENT_HISTORY,
@@ -50,8 +50,11 @@ function serializeForageValue(_key: string, value: unknown): unknown {
     };
   }
   if (ArrayBuffer.isView(value)) {
-    const view = value as ArrayBufferView;
-    const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+    const bytes = new Uint8Array(
+      value.buffer,
+      value.byteOffset,
+      value.byteLength
+    );
     return {
       [SERIALIZED_TYPE_KEY]: "Uint8Array",
       data: Buffer.from(bytes).toString("base64"),
@@ -67,10 +70,7 @@ function reviveForageValue(_key: string, value: unknown): unknown {
   const data = record.data;
   if (typeof tag !== "string" || typeof data !== "string") return value;
   const buf = Buffer.from(data, "base64");
-  const ab = buf.buffer.slice(
-    buf.byteOffset,
-    buf.byteOffset + buf.byteLength
-  ) as ArrayBuffer;
+  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
   if (tag === "ArrayBuffer") return ab;
   if (tag === "Uint8Array") return new Uint8Array(ab);
   return value;
@@ -97,7 +97,7 @@ export class FileForage {
   private loaded = false;
   private loadPromise: Promise<void> | null = null;
   private dirty = false;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private timer: number | null = null;
 
   constructor(storeName: string, baseDir: string) {
     this.storeName = storeName;
@@ -136,8 +136,8 @@ export class FileForage {
   /** Mark the table dirty and schedule a debounced persist. */
   private schedulePersist(): void {
     this.dirty = true;
-    if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
+    if (this.timer !== null) window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => {
       this.timer = null;
       if (this.dirty) {
         this.dirty = false;
@@ -160,7 +160,7 @@ export class FileForage {
   /** Force-write any pending changes (for clean shutdown + tests). */
   async flush(): Promise<void> {
     if (this.timer !== null) {
-      clearTimeout(this.timer);
+      window.clearTimeout(this.timer);
       this.timer = null;
     }
     if (this.dirty) {
@@ -231,7 +231,7 @@ export class FileForage {
       value: T,
       key: string,
       iterationNumber: number
-    ) => unknown | Promise<unknown>
+    ) => unknown
   ): Promise<void> {
     await this.ensureLoaded();
     let i = 0;

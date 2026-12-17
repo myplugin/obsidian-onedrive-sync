@@ -18,25 +18,33 @@
 import { graphRequest } from "../src/fsOnedrive";
 import "../src/sync";
 import "../src/deviceCode";
+import { type FetchLike, globalObject } from "./globalObject";
+import { formatUnknownError, writeErr, writeOut } from "./output";
+
+function requestUrlString(url: string | URL | Request): string {
+  if (typeof url === "string") return url;
+  if (url instanceof URL) return url.href;
+  return url.url;
+}
 
 async function main(): Promise<void> {
-  // Mock globalThis.fetch so the stub's request/requestUrl go through it.
+  // Mock the global fetch so the stub's request/requestUrl go through it.
   // Returns a fetch-`Response`-shaped object the stub reads: status, ok,
   // headers (Headers with .forEach), text(), json(), arrayBuffer().
   const bodyText = JSON.stringify({ hello: "world" });
-  globalThis.fetch = ((url: string | URL | Request) => {
-    // Minimal mock — only the fields the stub reads.
-    return Promise.resolve({
+  const bodyBuffer = new TextEncoder().encode(bodyText).buffer;
+  const mockFetch: FetchLike = (url) =>
+    Promise.resolve({
       status: 200,
       ok: true,
       statusText: "OK",
-      url: String(url),
+      url: requestUrlString(url),
       headers: new Headers({ "Content-Type": "application/json" }),
       text: () => Promise.resolve(bodyText),
       json: () => Promise.resolve({ hello: "world" }),
-      arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)),
-    });
-  }) as typeof globalThis.fetch;
+      arrayBuffer: () => Promise.resolve(bodyBuffer),
+    } as unknown as Response);
+  globalObject.fetch = mockFetch;
 
   const result = await graphRequest("https://graph/test", {
     method: "GET",
@@ -46,9 +54,12 @@ async function main(): Promise<void> {
   // graphRequest reads res.status from requestUrl's return.
   assert(result.status === 200, `status: ${result.status}`);
   // graphRequest spreads the lowercased headers record + adds .get().
+  const contentType = result.headers["content-type"];
   assert(
-    result.headers["content-type"] === "application/json",
-    `headers.content-type: ${result.headers["content-type"]}`,
+    contentType === "application/json",
+    `headers.content-type: ${
+      typeof contentType === "string" ? contentType : "(missing)"
+    }`,
   );
   assert(
     typeof result.headers.get === "function",
@@ -77,17 +88,17 @@ async function main(): Promise<void> {
   const ab = await result.arrayBuffer();
   assert(ab instanceof ArrayBuffer, `arrayBuffer: ${Object.prototype.toString.call(ab)}`);
 
-  console.log("SMOKE OK");
+    writeOut("SMOKE OK");
 }
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) {
-    console.error(`SMOKE FAIL: ${msg}`);
+    writeErr(`SMOKE FAIL: ${msg}`);
     process.exit(1);
   }
 }
 
 main().catch((err) => {
-  console.error("SMOKE ERROR", err);
+  writeErr(`SMOKE ERROR ${formatUnknownError(err)}`);
   process.exit(1);
 });

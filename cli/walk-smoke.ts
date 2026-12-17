@@ -11,13 +11,12 @@
 //   <temp>/sub/nested.txt   (nested file  -> key "sub/nested.txt")
 // Expected entity count = 4 (2 root files + 1 folder + 1 nested file).
 
-import { promises as fs } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { NodeFs } from "./fsLocalNode";
+import { fsPromises as fs, os, path } from "./nodeModules";
+import { formatUnknownError, writeErr, writeOut } from "./output";
 
 async function main(): Promise<void> {
-  const tempDir = await fs.mkdtemp(path.join(tmpdir(), "nodefs-walk-"));
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "nodefs-walk-"));
   try {
     // --- create the layout ---
     await fs.writeFile(path.join(tempDir, "a.txt"), "aaa");
@@ -42,7 +41,7 @@ async function main(): Promise<void> {
     const aStat = await fs.stat(path.join(tempDir, "a.txt"));
     assert(a!.size === aStat.size, `a.txt size: ${a!.size} vs ${aStat.size}`);
     assert(a!.sizeRaw === aStat.size, `a.txt sizeRaw: ${a!.sizeRaw} vs ${aStat.size}`);
-    assert(typeof a!.mtimeCli === "number" && a!.mtimeCli! > 0, `a.txt mtimeCli: ${a!.mtimeCli}`);
+    assert(typeof a!.mtimeCli === "number" && a!.mtimeCli > 0, `a.txt mtimeCli: ${a!.mtimeCli}`);
 
     // b.txt
     const b = byKey.get("b.txt");
@@ -80,7 +79,7 @@ async function main(): Promise<void> {
       }
     }
 
-    console.log("WALK OK");
+    writeOut("WALK OK");
   } finally {
     await fs.rm(tempDir, { recursive: true, force: true });
   }
@@ -88,12 +87,12 @@ async function main(): Promise<void> {
 
 function assert(cond: boolean, msg: string): void {
   if (!cond) {
-    console.error(`WALK FAIL: ${msg}`);
+    writeErr(`WALK FAIL: ${msg}`);
     process.exit(1);
   }
 }
 
 main().catch((err) => {
-  console.error("WALK ERROR", err);
+  writeErr(`WALK ERROR ${formatUnknownError(err)}`);
   process.exit(1);
 });

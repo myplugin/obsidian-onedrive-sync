@@ -17,9 +17,6 @@
 // consumes them without shape drift; typecheck will NOT catch a missing field,
 // so the field set here is deliberately copied field-for-field.
 
-import { randomUUID } from "node:crypto";
-import { promises as fs } from "node:fs";
-import path from "node:path";
 import {
   type Entity,
   type RenameOpts,
@@ -27,6 +24,13 @@ import {
 } from "../src/baseTypes";
 import { FakeFs } from "../src/fsAll";
 import type { Profiler } from "../src/profiler";
+import {
+  type Dirent,
+  type ErrnoException,
+  crypto,
+  fsPromises as fs,
+  path,
+} from "./nodeModules";
 
 /**
  * Format a unix-ms timestamp as an ISO string.
@@ -84,7 +88,7 @@ export class NodeFs extends FakeFs {
     const out: Entity[] = [];
     const walkDir = async (relDir: string): Promise<void> => {
       const absDir = relDir === "" ? this.vaultRootPath : this.resolve(relDir);
-      let entries: import("node:fs").Dirent[];
+      let entries: Dirent[];
       try {
         entries = await fs.readdir(absDir, { withFileTypes: true });
       } catch {
@@ -128,7 +132,7 @@ export class NodeFs extends FakeFs {
           continue;
         }
         // Debug export folder never participates in sync (mirrors fsLocal.walk).
-        if (isDebugFolderPath(r.keyRaw!)) {
+        if (isDebugFolderPath(r.keyRaw)) {
           // Still recurse? No — fsLocal skips the entry entirely (it is a
           // debug OUTPUT folder). Do not descend into it.
           continue;
@@ -203,10 +207,7 @@ export class NodeFs extends FakeFs {
     // Buffer → ArrayBuffer. buf.buffer is the shared pool backing; slice the
     // exact [byteOffset, byteOffset+byteLength) range so callers don't see
     // neighboring pool bytes. Mirrors misc.bufferToArrayBuffer.
-    return buf.buffer.slice(
-      buf.byteOffset,
-      buf.byteOffset + buf.byteLength
-    ) as ArrayBuffer;
+    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
   }
 
   async rename(key1: string, key2: string, _opts?: RenameOpts): Promise<void> {
@@ -227,12 +228,16 @@ export class NodeFs extends FakeFs {
     if (rel === "") {
       throw new Error("refusing to trash the vault root");
     }
-    const dest = path.join(this.trashDir, `${Date.now()}-${randomUUID()}`, rel);
+    const dest = path.join(
+      this.trashDir,
+      `${Date.now()}-${crypto.randomUUID()}`,
+      rel
+    );
     try {
       await fs.mkdir(path.dirname(dest), { recursive: true });
       await fs.rename(src, dest);
     } catch (e) {
-      const code = (e as NodeJS.ErrnoException).code;
+      const code = (e as ErrnoException).code;
       if (code === "ENOENT") {
         // The entry vanished before we could move it; deletion is already
         // the desired end state.

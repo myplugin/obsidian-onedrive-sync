@@ -5,14 +5,12 @@
 // from src/conflictLog.ts so the line format stays identical. The file itself
 // is excluded from sync by src/sync.ts (CONFLICT_LOG_FILENAME).
 
-import { promises as fs } from "node:fs";
-import path from "node:path";
-
 import {
   CONFLICT_LOG_FILENAME,
   type ConflictLogEntry,
   formatConflictLogLine,
 } from "../src/conflictLog";
+import { fsPromises as fs, path } from "./nodeModules";
 
 /**
  * Append one line per conflict entry. Creates the log if missing. Appending

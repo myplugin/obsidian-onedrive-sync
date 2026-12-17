@@ -28,7 +28,8 @@
 // (before any src module whose module-load or runtime path calls unixTimeToStr).
 // Guarded against double-install.
 
-import { webcrypto } from "node:crypto";
+import { globalObject } from "./globalObject";
+import { crypto } from "./nodeModules";
 
 // Minimal moment shim: covers EXACTLY toISOString(keepOffset?) + format().
 function momentShim(input: number | string | Date): {
@@ -65,27 +66,23 @@ const windowShim = {
   moment: momentShim,
   setTimeout,
   clearTimeout,
+  fetch: globalObject.fetch,
   // openssl-base64 encryption uses window.crypto.subtle/getRandomValues.
-  // Node 18+ exposes WebCrypto; fall back to node:crypto's webcrypto for
-  // older/edge builds.
-  crypto: globalThis.crypto ?? webcrypto,
+  // Node 18+ exposes WebCrypto via node:crypto.
+  crypto: crypto.webcrypto,
 };
 
-if (
-  typeof (globalThis as { window?: unknown }).window === "undefined" ||
-  (globalThis as { window?: { moment?: unknown } }).window === undefined
-) {
-  (globalThis as { window: unknown }).window =
-    windowShim as unknown as typeof globalThis.window;
+const existingWindow = globalObject.window as
+  | Record<string, unknown>
+  | undefined;
+if (existingWindow === undefined) {
+  globalObject.window = windowShim;
 } else {
   // window exists already — add any missing keys (don't overwrite present
   // ones, in case a richer shim already installed some).
-  const existing = (
-    globalThis as unknown as { window: Record<string, unknown> }
-  ).window;
   for (const [k, v] of Object.entries(windowShim)) {
-    if (typeof existing[k] === "undefined") {
-      existing[k] = v;
+    if (typeof existingWindow[k] === "undefined") {
+      existingWindow[k] = v;
     }
   }
 }
