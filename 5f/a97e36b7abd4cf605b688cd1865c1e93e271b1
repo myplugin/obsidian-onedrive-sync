@@ -1,0 +1,25 @@
+docs/CONVENTIONS.md
+  s_52d11a19704271::t_d721f57f54d243 75,92,94
+docs/aar/obsidian-scanner-and-ci-gate.md
+  s_52d11a19704271::t_9f47ba59ce3032 27
+docs/releasing/obsidian-scanner-checklist.md
+  s_52d11a19704271::t_642827c8982c82 13,31-33,111,114,125
+AGENTS.md
+  s_52d11a19704271::t_d8cbfdc32682ec 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "5fa97e36b7abd4cf605b688cd1865c1e93e271b1",
+  "prompts": {},
+  "sessions": {
+    "s_52d11a19704271": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7c37de53ffeWc6oXB3AUn7ufD",
+        "model": "deepseek-v4.1-flash-1214"
+      },
+      "human_author": "pef <pef@local>"
+    }
+  }
+}
