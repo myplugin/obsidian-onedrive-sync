@@ -24,7 +24,7 @@
 ### 0.6.33 — CLI lint warnings cleared + scanner gate covers cli/
 - **Root cause**: external Obsidian scanner lints all TS files, but `scripts/obsidian-scan.mjs` only ran ESLint on `src/**/*.ts`, so the new `cli/` Node adapters slipped through with `no-nodejs-modules`, `no-console`, `no-global-this`, `prefer-window-timers`, `hardcoded-config-path` and type warnings.
 - **Fix**: centralized CLI Node built-in access behind a `Platform.isDesktop` guard (`cli/nodeModules.ts`), replaced `console.*` with stdio helpers (`cli/output.ts`), replaced `globalThis` with a `node:vm`-backed global facade (`cli/globalObject.ts`), cleaned up timer/type/fetch/path usage, and fixed the smoke mock `arrayBuffer` to match the current `requestUrl` contract.
-- **Gate**: `obsidian-scan.mjs` now lints `src/**/*.ts` AND `cli/**/*.ts`; full local gate also includes CLI smokes (see `docs/releasing/obsidian-scanner-checklist.md` §5).
+- **Gate**: `obsidian-scan.mjs` now lints `src/**/*.ts` AND `cli/**/*.ts`, added CSS duplicate-property, deprecated package replacement (`dotenv`/`emoji-regex`/`lodash`/`rimraf`) and code-obfuscation checks (source + `main.js`; `verify-build.mjs` re-checks the built bundle). Scan now has 10 checks; full local gate also includes CLI smokes (see `docs/releasing/obsidian-scanner-checklist.md` §5).
 - **Known intentional warning**: `src/settings.ts` keeps imperative `display()` to preserve one-click settings tabs; external scanner still reports `prefer-setting-definitions` for that file only (local config scopes the rule off there).
 
 ### CI workflow improvements

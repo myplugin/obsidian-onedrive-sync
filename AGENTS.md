@@ -19,7 +19,7 @@ Guidance for AI agents working in `onedrive-vault-sync` — a OneDrive-only fork
 When the user says "门禁检查", "gate check", "检查一下", "push 前检查", or similar, run the **full gate** before any push:
 
 ```bash
-npm run scan       # 7 checks: ESLint (src + cli) + CSS + deps + lockfile + version + installability + manifest
+npm run scan       # 10 checks: ESLint (src + cli) + CSS (!important/duplicates) + deps + replacements + lockfile + version + installability + manifest + code obfuscation
 npm run typecheck  # tsc 0 errors
 npm test           # all tests pass
 npm run build      # tsc + esbuild + verify-build (move .env aside first: MV .env .env.bak; restore after)

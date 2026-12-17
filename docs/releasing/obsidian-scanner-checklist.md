@@ -10,7 +10,7 @@
 npm run scan
 ```
 
-这会运行 `scripts/obsidian-scan.mjs`,执行 **7 项检查**:ESLint(TS/JS 规则,覆盖 `src/**/*.ts` 与 `cli/**/*.ts`)、CSS lint(`!important` 检测)、dependency audit(生产依赖漏洞)、lockfile 同步、版本一致性、可安装性(`npm ci --dry-run`)、manifest 字段校验。退出码 0 = 全部干净;非 0 = 有警告。
+这会运行 `scripts/obsidian-scan.mjs`,执行 **10 项检查**:ESLint(TS/JS 规则,覆盖 `src/**/*.ts` 与 `cli/**/*.ts`)、CSS lint(`!important` 检测)、CSS 重复属性检测、dependency audit(生产依赖漏洞)、可替换/废弃依赖包检测(`dotenv`/`emoji-regex`/`lodash`/`rimraf`)、lockfile 同步、版本一致性、可安装性(`npm ci --dry-run`)、manifest 字段校验、代码混淆检查(`eval`/`new Function`/运行时 `createElement("script")`,同时扫描源码和已存在的 `main.js`;生产构建后 `verify-build` 会再次校验 `main.js`)。退出码 0 = 全部干净;非 0 = 有警告。
 
 ### 为什么需要单独的 `scan` 脚本?
 
@@ -28,7 +28,9 @@ npm run scan
 
 ## 2. 扫描器检查什么?
 
-扫描器检查 **7 项**:ESLint(TS/JS 规则)、CSS lint(`!important`)、dependency audit(依赖漏洞)、lockfile 同步、版本一致性、可安装性、manifest 字段校验。
+扫描器自动检查与本地脚本对应的 **10 项**:ESLint(TS/JS 规则)、CSS lint(`!important` + 重复属性)、dependency audit(依赖漏洞)、可替换/废弃依赖包、lockfile 同步、版本一致性、可安装性、manifest 字段校验、代码混淆(源码 + `main.js`)。
+
+其余需要人工/发布流程确认的社区检查项记录在 [`community-review-checklist.md`](./community-review-checklist.md)：README 隐私披露、release tag 与 manifest 版本一致、release 资产(含 attestation)、构建可复现性，以及 `src/settings.ts` 那条已知的 `prefer-setting-definitions` Warning。
 
 ### 阻断性 Error(提交后被标记为"风险插件")
 - `no-unsanitized` — innerHTML 必须用 `sanitizeHTMLToDom`
@@ -106,9 +108,10 @@ npm run scan
 
 ## 4. 剩余项
 
-截至 0.6.30,所有 Obsidian 扫描器检查项(CSS lint + dependency audit + ESLint)均已清零。
+截至 0.6.33,所有 Obsidian 扫描器自动检查项(ESLint + CSS lint + dependency audit + 可替换依赖 + lockfile/版本/可安装性/manifest + 代码混淆)均已清零。
 
 - **CSS `!important`** — **已修复** (0.6.30):17 处 `!important` 全部替换为选择器特异性提升。
+- **CSS 重复属性 / 可替换依赖 / 代码混淆** — 已纳入 `npm run scan` 本地镜像(0.6.33),`main.js` 产物在 `npm run build` 时由 `scripts/verify-build.mjs` 再次校验。
 - **elliptic 漏洞** (GHSA-848j-6mx2-7j84) — **已修复** (0.6.30):通过 `npm overrides` + `stubs/elliptic/` stub 包消除。插件只用 RSA(Azure AD JWT via jsonwebtoken),从不调用 EC crypto,stub 是安全的。
 - **moment 漏洞** (devDep,经 `obsidian`→`jqw` 引入)— **不是扫描器项**(开发依赖,`npm audit --omit=dev` 不检查)。不打包到 `main.js`。
 
@@ -119,7 +122,7 @@ npm run scan
 每次 push 前以及**发布 release 版之前**，先运行完整门禁（全部为 0 warning / 0 error / 0 failure 才可继续）：
 
 ```bash
-# 1. 本地扫描器视图(7 项,含 src + cli ESLint)
+# 1. 本地扫描器视图(10 项,含 src + cli ESLint、CSS 重复属性、可替换依赖、代码混淆)
 npm run scan
 
 # 2. 类型检查

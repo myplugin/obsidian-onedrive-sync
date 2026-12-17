@@ -72,7 +72,7 @@ Device-specific secrets — `refreshToken`, `deltaLink`, `username`, `accessToke
 
 ## Mandatory pre-push gate
 
-**Any change to `package.json` → `npm install` → `npm run build` → `npm run scan` → then push.** No exceptions, no skipping steps. The lockfile staleness incident (0.6.31) was caused by bumping the version in `package.json` without running `npm install` to sync `package-lock.json`. `npm run scan` (6 checks: ESLint + CSS + deps + lockfile sync + version consistency + installability) must pass with 0 warnings before pushing. See `scripts/obsidian-scan.mjs`.
+**Any change to `package.json` → `npm install` → `npm run build` → `npm run scan` → then push.** No exceptions, no skipping steps. The lockfile staleness incident (0.6.31) was caused by bumping the version in `package.json` without running `npm install` to sync `package-lock.json`. `npm run scan` (10 checks: ESLint + CSS + deps + replaceable deps + lockfile sync + version consistency + installability + manifest + code obfuscation) must pass with 0 warnings before pushing. See `scripts/obsidian-scan.mjs`.
 
 ## CI workflow conventions
 
@@ -89,6 +89,6 @@ When using `package.json` `"overrides"` with `"file:./local/stub"` to replace a 
 
 Both `esbuild.config.mjs` (inline `deployPlugin` + `reloadPlugin`) and `scripts/deploy.mjs` derive the plugin folder name from `manifest.json`'s `id` field at runtime, not a hardcoded string. When the plugin id changes, update `manifest.json` — deploy paths + reload id follow automatically. Do not re-introduce a hardcoded `"onedrive-vault-sync"` string in either file.
 
-## The Obsidian scanner checks 3 categories (not just ESLint)
+## The Obsidian community scanner checks go beyond ESLint
 
-The Obsidian community directory scanner checks: (1) ESLint (TS/JS rules via `eslint-plugin-obsidianmd`), (2) CSS lint (`!important` detection), (3) dependency audit (npm audit on production deps), and (4) lockfile sync (package-lock.json must match package.json). `npm run scan` mirrors all of these locally. If the scanner reports a new category not covered by `npm run scan`, add a check for it.
+The Obsidian community directory scanner checks: ESLint (TS/JS rules via `eslint-plugin-obsidianmd`, `src/` + `cli/`), CSS lint (`!important` and duplicate declarations), production dependency audit, deprecated/replaceable packages (`dotenv`/`emoji-regex`/`lodash`/`rimraf`), lockfile sync, version consistency, installability, manifest fields, and code obfuscation (`eval` / `new Function` / runtime `<script>` injection in source and `main.js`). `npm run scan` mirrors these 10 automated checks locally; `npm run build` re-runs the `main.js` artifact assertions via `scripts/verify-build.mjs`. Manual/release-only checks (README disclosures, release tag/asset/attestation, build reproducibility) are tracked in `docs/releasing/community-review-checklist.md`. If the scanner reports a new category not covered by `npm run scan`, add a check for it.
