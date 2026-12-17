@@ -1,0 +1,23 @@
+tests/cliDbNode.test.ts
+  s_b2d4e553cf6160::t_9813528b132e44 55
+  s_b2d4e553cf6160::t_9159e2c17cb020 1-54
+cli/dbNode.ts
+  s_b2d4e553cf6160::t_9813528b132e44 24,33,54,72,122-125,156,230-234,283,293
+  s_b2d4e553cf6160::t_f5b688ae87c228 39-53,55-71,73-78,153-155,157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "5.30.15",
+  "base_commit_sha": "b02f0d8e001801e85838866019e8385e7a08408a",
+  "prompts": {},
+  "sessions": {
+    "s_b2d4e553cf6160": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_da22e41a8ffeNgZgNqwO8BM1VL",
+        "model": "deepseek-v4.1-flash-1017"
+      },
+      "human_author": "pef <pef@local>"
+    }
+  }
+}
